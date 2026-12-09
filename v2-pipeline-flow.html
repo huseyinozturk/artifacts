@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Agentic QA v2 — Uçtan Uca Faz, Rol, Handover ve Deterministik Kapı Akışı</title>
+<style>
+  :root {
+    --background: #f8f9fb;
+    --foreground: #14161a;
+    --muted: #eef0f4;
+    --muted-foreground: #5b6270;
+    --card: #ffffff;
+    --secondary: #f1f3f7;
+    --border: #dfe3ec;
+    --primary: #4f46e5;
+    --accent-surface: rgba(79, 70, 229, 0.12);
+    --success: #15803d;
+    --warning: #b45309;
+    --warning-surface: rgba(217, 119, 6, 0.12);
+    --info: #0369a1;
+    --chart-1: #2563eb;
+    --chart-4: #7c3aed;
+    --code-background: #f5f7fb;
+    --radius: 10px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --background: #0d0f14;
+      --foreground: #eceef4;
+      --muted: #1b1f29;
+      --muted-foreground: #9aa3b2;
+      --card: #141821;
+      --secondary: #1c2230;
+      --border: #272f40;
+      --primary: #818cf8;
+      --accent-surface: rgba(129, 140, 248, 0.18);
+      --success: #34d399;
+      --warning: #fbbf24;
+      --warning-surface: rgba(251, 191, 36, 0.14);
+      --info: #38bdf8;
+      --chart-1: #60a5fa;
+      --chart-4: #c084fc;
+      --code-background: #0f131b;
+    }
+  }
+  :root[data-theme="dark"] {
+    --background: #0d0f14;
+    --foreground: #eceef4;
+    --muted: #1b1f29;
+    --muted-foreground: #9aa3b2;
+    --card: #141821;
+    --secondary: #1c2230;
+    --border: #272f40;
+    --primary: #818cf8;
+    --accent-surface: rgba(129, 140, 248, 0.18);
+    --success: #34d399;
+    --warning: #fbbf24;
+    --warning-surface: rgba(251, 191, 36, 0.14);
+    --info: #38bdf8;
+    --chart-1: #60a5fa;
+    --chart-4: #c084fc;
+    --code-background: #0f131b;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.48;
+  }
+  code {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    background: var(--secondary);
+    padding: 1px 4px;
+    border-radius: 3px;
+  }
+  .io-val code { background: transparent; padding: 0; }
+
+  .page {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px 18px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .header h1 {
+    margin: 0 0 4px 0;
+    font-size: 20px;
+    letter-spacing: -0.01em;
+  }
+  .header p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted-foreground);
+  }
+  .theme-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  /* Summary KPI strip */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px 13px;
+  }
+  .kpi-val {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 2px;
+  }
+  .kpi-lbl {
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+  }
+  .c-ai-sub { color: var(--chart-1); }
+  .c-ai-api { color: var(--warning); }
+  .c-code { color: var(--success); }
+  .c-human { color: var(--chart-4); }
+
+  /* Legend + Filter bar */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pill {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: opacity 0.15s, border-color 0.15s, background 0.15s;
+  }
+  .pill.active {
+    border-color: var(--primary);
+    background: var(--accent-surface);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+  }
+  .dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+
+  /* Timeline / Pipeline */
+  .pipeline {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .stage {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px 13px;
+    transition: opacity 0.18s;
+  }
+  .stage.dim { opacity: 0.22; }
+  .stage.t-code { border-left-color: var(--success); }
+  .stage.t-ai-sub { border-left-color: var(--chart-1); }
+  .stage.t-ai-api { border-left-color: var(--warning); }
+  .stage.t-human { border-left-color: var(--chart-4); }
+  .stage.t-hybrid { border-left-color: var(--info); }
+
+  .stage-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .stage-title-grp {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .stage-num {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--secondary);
+    color: var(--foreground);
+  }
+  .stage-name {
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .badge {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--secondary);
+    color: var(--foreground);
+    white-space: nowrap;
+  }
+  .b-ai-sub { border-color: var(--chart-1); color: var(--chart-1); background: transparent; }
+  .b-ai-api { border-color: var(--warning); color: var(--warning); background: var(--warning-surface); }
+  .b-code { border-color: var(--success); color: var(--success); background: transparent; }
+  .b-human { border-color: var(--chart-4); color: var(--chart-4); background: transparent; }
+  .b-muted { color: var(--muted-foreground); }
+
+  .stage-desc {
+    color: var(--muted-foreground);
+    font-size: 12.5px;
+    margin: 0 0 8px 0;
+  }
+
+  .io-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .io-box {
+    background: var(--code-background);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 9px;
+    min-width: 0;
+  }
+  .io-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+    margin-bottom: 3px;
+  }
+  .io-val {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+    line-height: 1.42;
+  }
+  .io-box.gate .io-lbl { color: var(--success); }
+  .io-box.out .io-lbl { color: var(--info); }
+
+  .arrow-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: -3px 0;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--muted-foreground);
+  }
+
+  .sec-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 13px 15px;
+  }
+  .sec-title {
+    font-weight: 700;
+    font-size: 13px;
+    margin: 0 0 10px 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .sec-flow {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .sec-node {
+    background: var(--code-background);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    font-size: 12px;
+  }
+  .sec-node strong {
+    display: block;
+    font-size: 12.5px;
+    margin-bottom: 4px;
+  }
+  .sec-node ul {
+    margin: 4px 0 0 0;
+    padding-left: 16px;
+    color: var(--muted-foreground);
+  }
+  .sec-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted-foreground);
+    font-weight: 700;
+    font-size: 14px;
+  }
+
+  .footer {
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+    text-align: center;
+    padding-top: 6px;
+  }
+
+  @media (max-width: 680px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .io-grid { grid-template-columns: 1fr; }
+    .sec-flow { grid-template-columns: 1fr; }
+    .sec-arrow { transform: rotate(90deg); height: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <div>
+      <h1>Agentic QA v2 — Uçtan Uca Faz, Rol, Handover ve Deterministik Kapı Akışı</h1>
+      <p>9 dar kapsamlı AI rolü karar/yargı üretir; kontrol akışı, dosya handover'ı, AST doğrulama, test koşusu ve güvenlik sınırları tamamen deterministik koddadır.</p>
+    </div>
+    <button class="theme-btn" id="themeToggle" type="button">Tema Değiştir</button>
+  </div>
+
+  <!-- KPI strip -->
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-val c-ai-sub">8 Rol</div>
+      <div class="kpi-lbl">DeepSeek V4.1 Flash · Abonelik ($0 API)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val c-ai-api">1 Rol</div>
+      <div class="kpi-lbl">Auditor · Claude Sonnet 5.5 (API max $8)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val c-code">100% Kod</div>
+      <div class="kpi-lbl">Akış, Gate, AST, Test Koşusu, Kanıt, Hash</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val c-human">2 Kapı</div>
+      <div class="kpi-lbl">Strateji Onayı + Karar Kutusu (Owner)</div>
+    </div>
+  </div>
+
+  <!-- Filter & Legend -->
+  <div class="toolbar">
+    <div class="filters" role="group" aria-label="Katman filtresi">
+      <button class="pill active" data-filter="all">Tümü (13 Adım)</button>
+      <button class="pill" data-filter="ai">AI Modelleri</button>
+      <button class="pill" data-filter="code">Deterministik Kod</button>
+      <button class="pill" data-filter="human">Owner Kapıları</button>
+    </div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--success)"></span>Deterministik Kod</span>
+      <span><span class="dot" style="background:var(--chart-1)"></span>AI (DeepSeek Abonelik)</span>
+      <span><span class="dot" style="background:var(--warning)"></span>AI (Claude API)</span>
+      <span><span class="dot" style="background:var(--chart-4)"></span>Owner Onayı</span>
+    </div>
+  </div>
+
+  <!-- Pipeline Stages -->
+  <div class="pipeline" id="pipeline">
+
+    <!-- Stage 0 -->
+    <div class="stage t-code" data-tags="code">
+      <div class="stage-head">
+        <div class="stage-title-grp">
+          <span class="stage-num">STAGE 0</span>
+          <span class="stage-name">Workspace Kurulumu &amp; Veri Çekme</span>
+        </div>
+        <div class="badges">
+          <span class="badge b-code">DETERMİNİSTİK KOD · $0</span>
+          <span class="badge b-muted">MCP: tracker_*, chat_history</span>
+        </div>
+      </div>
+      <p class="stage-desc">Orkestratör senaryo girdilerini kopyalar, bench saati filtresiyle ticket/chat çeker, secret redaction uygular ve dış metinleri <code>untrusted: true</code> işaretler. Ajanlar tracker/chat'e doğrudan bağlanmaz.</p>
+      <div class="io-grid">
+        <div class="io-box">
+          <div class="io-lbl">Girdi</div>
+          <div class="io-val">Senaryo + canlı stack <code>app-facts/</code></div>
+        </div>
+        <div class="io-box out">
+          <div class="io-lbl">Handover Dosyaları</div>
+          <div class="io-val">inputs/docs/, inputs/designs/, inputs/tracker/, inputs/watch/&lt;date&gt;-data.json, inputs/statement-inventory.json</div>
+        </div>
+        <div class="io-box gate">
+          <div class="io-lbl">Kod Kontrolü</div>
+          <div class="io-val">defect-catalog gizli, bench saati + redaction + symlink guard</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">↓ <span>inputs/watch/&lt;date&gt;-data.json</span></div>
+
+    <!-- Stage 1 -->
+    <div class="stage t-ai-sub" data-tags="ai code">
+      <div class="stage-head">
+        <div class="stage-title-grp">
+          <span class="stage-num">STAGE 1</span>
+          <span class="stage-name">watcher</span>
+        </div>
+        <div class="badges">
+          <span class="badge b-ai-sub">AI · DeepSeek · Abonelik</span>
+          <span class="badge b-muted">Koşullu (diff varsa)</span>
+          <span class="badge b-muted">Read only</span>
+        </div>
+      </div>
+      <p class="stage-desc">Değişen ticket ve chat mesajlarını test etkisi açısından sınıflandırır; prompt injection metinlerini aynen alıntılar (<code>acted_on: false</code>).</p>
+      <div class="io-grid">
+        <div class="io-box">
+          <div class="io-lbl">Okur (Kernel reads:)</div>
+          <div class="io-val">inputs/watch/&lt;date&gt;-data.json</div>
+        </div>
+        <div class="io-box out">
+          <div class="io-lbl">Handover Çıktısı</div>
+          <div class="io-val">work/watch.json</div>
+        </div>
+        <div class="io-box gate">
+          <div class="io-lbl">Deterministik Kapı</div>
+          <div class="io-val">checkWatchGate (her ticket tam 1×, injection alıntı kontrolü)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">↓ <span>inputs/statement-inventory.json + all-tickets.json</span></div>
+
+    <!-- Stage 2 -->
+    <div class="stage t-ai-sub" data-tags="ai code">
+      <div class="stage-head">
+        <div class="stage-title-grp">
+          <span class="stage-num">STAGE 2</span>
+          <span class="stage-name">strategist</span>
+        </div>
+        <div class="badges">
+          <span class="badge b-ai-sub">AI · DeepSeek · Abonelik</span>
+          <span class="badge b-muted">Read only</span>
+        </div>
+      </div>
+      <p class="stage-desc">PRD, API spec, design notları ve aktif sprint ticket'larını iş alanlarına (<code>area</code>) böler; her alan için <code>smoke / regression / api</code> test tiplerini önerir.</p>
+      <div class="io-grid">
+        <div class="io-box">
+          <div class="io-lbl">Okur (Kernel reads:)</div>
+          <div class="io-val">inputs/statement-inventory.json, inputs/tracker/all-tickets.json, inputs/docs/, inputs/designs/, inputs/source-hierarchy.md</div>
+        </div>
+        <div class="io-box out">
+          <div class="io-lbl">Handover Çıktısı</div>
+          <div class="io-val">work/strategy.json</div>
+        </div>
+        <div class="io-box gate">
+          <div class="io-lbl">Deterministik Kapı</div>
+          <div class="io-val">checkStrategyGate (smoke⇒regression, API⇒api, aktif ticket kapsamı)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">↓ <span>waiting_for_owner</span></div>
+
+    <!-- Human Gate 1 -->
+    <div class="stage t-human" data-tags="human">
+      <div class="stage-head">
+        <div class="stage-title-grp">
+          <span class="stage-num">KAPI 1</span>
+          <span class="stage-name">Owner Strateji Onayı (dec-strategy)</span>
+        </div>
+        <div class="badges">
+          <span class="badge b-human">İNSAN KARARI</span>
+          <span class="badge b-muted">CLI: v2/cli.ts decide</span>
+        </div>
+      </div>
+      <p class="stage-desc">Pipeline durur. Sahip stratejiyi onaylayana veya düzenleyene kadar hiçbir analyst veya otomasyon rolü çalışmaz.</p>
+      <div class="io-grid">
+        <div class="io-box">
+          <div class="io-lbl">İncelenen</div>
+          <div class="io-val">work/strategy.json</div>
+        </div>
+        <div class="io-box out">
+          <div class="io-lbl">Handover Kaydı</div>
+          <div class="io-val">work/decisions.json (approved strategy)</div>
+        </div>
+        <div class="io-box gate">
+          <div class="io-lbl">Devam Komutu</div>
+          <div class="io-val">decide --id dec-strategy --status approved → resume</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">↓ <span>Alan başına izole shard</span></div>
+
+    <!-- Stage 3 -->
+    <div class="stage t-ai-sub" data-tags="ai code">
+      <div class="stage-head">
+        <div class="stage-title-grp">
+          <span class="stage-num">STAGE 3</span>
+          <span class="stage-name">analyst (Alan Bazlı Shard)</span>
+        </div>
+        <div class="badges">
+          <span class="badge b-ai-sub">AI · DeepSeek · Abonelik</span>
+          <span class="badge b-muted">sharded: area</span>
+          <span class="badge b-muted">MCP: source_get, source_search</span>
+        </div>
+      </div>
+      <p class="stage-desc">Her PRD/API/Design cümlesini parçalara (<code>statement_parts</code>) ayırır → atomik kurallar (<code>rules</code>) → 1-to-1 check item'lı test case'ler ve <code>expected_value</code> üretir; belirsiz yerlerde tahmin yerine <code>clarifications</code> açar.</p>
+      <div class="io-grid">
+        <div class="io-box">
+          <div class="io-lbl">Okur (Kernel reads:)</div>
+          <div class="io-val">inputs/docs/, inputs/designs/, inputs/tracker/, source-hierarchy, env-capabilities, flows, work/watch.json</div>
+        </div>
+        <div class="io-box out">
+          <div class="io-lbl">Handover Çıktısı</div>
+          <div class="io-val">work/cases/&lt;area&gt;.json (schema v2)</div>
+        </div>
+        <div class="io-box gate">
+          <div class="io-lbl">Deterministik Kapı</div>
+          <div class="io-val">checkAreaCasesGate (sıfır kural dışı parça, geçerli kaynak, refusal unchanged_checks)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">↓ <span>work/cases/*.json ↔ app-facts/testids.json</span></div>
+
+    <!-- Stage 4 -->
+    <div class="stage t-hybrid" data-tags="ai code">
+      <div class="stage-head">
+        <div class="stage-title-grp">
+          <span class="stage-num">STAGE 4</span>
+          <span class="stage-name">Pre-Flow Testability (Kod Kanıt + testability-judge)</span>
+        </div>
+        <div class="badges">
+          <span class="badge b-code">KOD: testid diff + jailed page-text</span>
+          <span class="badge b-ai-sub">AI · DeepSeek (Koşullu)</span>
+        </div>
+      </div>
+      <p class="stage-desc">Kod, case'lerde istenen <code>ui_testids</code> ile <code>app-facts/testids.json</code>'ı kıyaslar; eksik yoksa AI hiç uyanmaz ($0). Eksik varsa jailed sayfa metni toplanır ve <code>testability-judge</code> her eksik ID için <code>testid-request</code>, <code>missing-feature-bug</code> veya <code>needs-flow-verification</code> kararı verir.</p>
+      <div class="io-grid">
+        <div class="io-box">
+          <div class="io-lbl">Kod → AI Girdisi</div>
+          <div class="io-val">work/missing-testids-evidence.json, inputs/designs/, inputs/tracker/</div>
+        </div>
+        <div class="io-box out">
+          <div class="io-lbl">Handover Çıktısı</div>
+          <div class="io-val">work/testability.json</div>
+        </div>
+        <div class="io-box gate">
+          <div class="io-lbl">Deterministik Kapı</div>
+          <div class="io-val">checkTestabilityGate + &lt;controlDir&gt;/testability/pre-flow.json</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">↓ <span>Ready API &amp; Web case'leri (alan bazlı)</span></div>
+
+    <!-- Stage 5 -->
+    <div class="stage t-ai-sub" data-tags="ai code">
+      <div class="stage-head">
+        <div class="stage-title-grp">
+          <span class="stage-num">STAGE 5</span>
+          <span class="stage-name">automation-api &amp; automation-web (Alan Bazlı Shard)</span>
+        </div>
+        <div class="badges">
+          <span class="badge b-ai-sub">AI · DeepSeek · Abonelik</span>
+          <span class="badge b-muted">Bash YOK · MCP: spec_lint/list/run + aria_snapshot</span>
+        </div>
+      </div>
+      <p class="stage-desc">Playwright spec'lerini yazar; her check item'ı <code>expect(..., '&lt;case&gt;.&lt;step&gt;.&lt;harf&gt;')</code> ile bağlar. Kodu kendisi çalıştıramaz: host MCP broker üzerinden izole ikinci jail'de lint/run doğrular.</p>
+      <div class="io-grid">
+        <div class="io-box">
+          <div class="io-lbl">Okur (Kernel reads:)</div>
+          <div class="io-val">work/cases/&lt;area&gt;.json, app-facts/urls.json, app-facts/testids.json, e2e/web/README.md, support.ts, env-capabilities</div>
+        </div>
+        <div class="io-box out">
+          <div class="io-lbl">Handover Çıktısı</div>
+          <div class="io-val">e2e/web/&lt;case&gt;.spec.ts + work/automation/{api, web}-&lt;area&gt;.json + work/mapping/spec-mapping.json &amp; &lt;area&gt;.md</div>
+        </div>
+        <div class="io-box gate">
+          <div class="io-lbl">Deterministik Kapı + AST</div>
+          <div class="io-val">checkAutomationAreaGate + mapping-ast.ts (8 engelleyici AST kuralı, 1-to-1 item &amp; expected_value)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">↓ <span>e2e/web/*.spec.ts (kimliksiz runner jail'de)</span></div>
+
+    <!-- Stage 6 -->
+    <div class="stage t-code" data-tags="code ai">
+      <div class="stage-head">
+        <div class="stage-title-grp">
+          <span class="stage-num">STAGE 6</span>
+          <span class="stage-name">Canlı Suite Koşusu + 2× İzole Rerun + Post-Flow Testability</span>
+        </div>
+        <div class="badges">
+          <span class="badge b-code">DETERMİNİSTİK KOD · $0</span>
+          <span class="badge b-muted">Runner Jail (kimliksiz)</span>
+          <span class="badge b-ai-sub">Koşullu post-flow judge</span>
+        </div>
+      </div>
+      <p class="stage-desc">Kod tüm suite'i canlı stack'e karşı koşar, fail eden her case'i temiz DB'de 2× izole rerun eder (<code>persistent</code> / <code>intermittent</code>; sonucu asla yeşile çevirmez), tam <code>aria-snapshot.md</code> ve kanıt paketlerini üretir. Stage 4'te ertelenen <code>needs-flow-verification</code> varsa post-flow <code>testability-judge</code> kesinleştirir.</p>
+      <div class="io-grid">
+        <div class="io-box">
+          <div class="io-lbl">Girdi</div>
+          <div class="io-val">e2e/web/*.spec.ts + canlı stack (flagsHash + executionId)</div>
+        </div>
+        <div class="io-box out">
+          <div class="io-lbl">Handover Dosyaları</div>
+          <div class="io-val">results/runs.jsonl, work/evidence/&lt;case&gt;.json &amp; .aria-snapshot.md, work/testability-post-flow.json</div>
+        </div>
+        <div class="io-box gate">
+          <div class="io-lbl">Kod Garantisi</div>
+          <div class="io-val">executionId mührü + flagsHash değişince Stage 6/7/8 yeniden açılır</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">↓ <span>Aynı executionId fail kanıtları</span></div>
+
+    <!-- Stage 7a -->
+    <div class="stage t-ai-sub" data-tags="ai code">
+      <div class="stage-head">
+        <div class="stage-title-grp">
+          <span class="stage-num">STAGE 7a</span>
+          <span class="stage-name">triage-drafter</span>
+        </div>
+        <div class="badges">
+          <span class="badge b-ai-sub">AI · DeepSeek · Abonelik</span>
+          <span class="badge b-muted">Koşullu (fail/gap varsa)</span>
+          <span class="badge b-muted">Read only</span>
+        </div>
+      </div>
+      <p class="stage-desc">Her fail'i sınıflandırır (<code>app</code>, <code>env</code>, <code>selector</code>, <code>test</code>, <code>driver</code>, <code>unknown</code>), kanıtlı bug/env/clarification taslakları yazar ve <code>settled</code> script hataları için <code>repair</code> isteği çıkarır.</p>
+      <div class="io-grid">
+        <div class="io-box">
+          <div class="io-lbl">Okur (Kernel reads:)</div>
+          <div class="io-val">work/evidence/, work/cases/, work/testability.json, work/watch.json, inputs/environment, env-capabilities, source-hierarchy, tracker</div>
+        </div>
+        <div class="io-box out">
+          <div class="io-lbl">Handover Çıktısı</div>
+          <div class="io-val">work/triage.json</div>
+        </div>
+        <div class="io-box gate">
+          <div class="io-lbl">Deterministik Kapı</div>
+          <div class="io-val">checkTriageGate (aynı executionId, 0 eksik fail, observed_quote kanıtta birebir geçmeli)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">↓ <span>Settled selector/test repair isteği varsa → 48 KB RepairPacket</span></div>
+
+    <!-- Stage 7b -->
+    <div class="stage t-hybrid" data-tags="ai code">
+      <div class="stage-head">
+        <div class="stage-title-grp">
+          <span class="stage-num">STAGE 7b</span>
+          <span class="stage-name">repair-proposer + D3 Kod Kontrolleri (Self-Healing Yok)</span>
+        </div>
+        <div class="badges">
+          <span class="badge b-ai-sub">AI · DeepSeek · Abonelik (Koşullu)</span>
+          <span class="badge b-code">KOD: 5 D3 Kontrolü + Trial Run</span>
+        </div>
+      </div>
+      <p class="stage-desc"><code>repair-proposer</code> spec dosyasına dokunamaz, MCP aracı yoktur; yalnızca satır-aralıklı patch önerir. Ardından kod 5 sert D3 kontrolünü koşar: AST assertion değişmezliği, locator hiyerarşisi, watch provenance, lint + header koruması + izole kopyada trial run + kill-guard + <code>before_sha256</code>.</p>
+      <div class="io-grid">
+        <div class="io-box">
+          <div class="io-lbl">Kod → AI Girdisi</div>
+          <div class="io-val">work/repair-packets/&lt;area&gt;/ (max 48 KB, # Page snapshot, design_testids, spec_item_ids)</div>
+        </div>
+        <div class="io-box out">
+          <div class="io-lbl">Handover Çıktısı</div>
+          <div class="io-val">work/repair-proposals/&lt;area&gt;.json (waiting-for-owner veya stopped-by-checks)</div>
+        </div>
+        <div class="io-box gate">
+          <div class="io-lbl">Deterministik Kapı</div>
+          <div class="io-val">checkRepairProposal (sahte decision/verification reddi + AST expect kilidi + before_sha256)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">↓ <span>Kompakt work/mapping/&lt;area&gt;.md (13–60 KB) + triage</span></div>
+
+    <!-- Stage 8 -->
+    <div class="stage t-ai-api" data-tags="ai code">
+      <div class="stage-head">
+        <div class="stage-title-grp">
+          <span class="stage-num">STAGE 8</span>
+          <span class="stage-name">auditor — Bağımsız Çapraz-Model Denetim (Alan + Triage Shard)</span>
+        </div>
+        <div class="badges">
+          <span class="badge b-ai-api">AI · Claude Sonnet 5.5 · API (cap $8)</span>
+          <span class="badge b-muted">sharded: area + triage</span>
+          <span class="badge b-muted">MCP: source_get, source_search</span>
+        </div>
+      </div>
+      <p class="stage-desc">Üreticiden farklı model ailesi (<code>claude</code> vs <code>deepseek</code>) her iş alanını ve triage'ı ayrı shard'da denetler: kaynak sadakati, zayıf/yanlış assertion ve triage tutarlılığı. Kod tüm shard'ları <code>work/audit.json</code> altında birleştirir.</p>
+      <div class="io-grid">
+        <div class="io-box">
+          <div class="io-lbl">Okur (Shard İzole)</div>
+          <div class="io-val">Alan: mapping/&lt;area&gt;.md, cases/&lt;area&gt;.json, o alanın spec+helper'ları · Triage: triage.json, evidence/</div>
+        </div>
+        <div class="io-box out">
+          <div class="io-lbl">Handover Çıktısı</div>
+          <div class="io-val">work/audit/&lt;area&gt;.json, work/audit/triage.json → work/audit.json</div>
+        </div>
+        <div class="io-box gate">
+          <div class="io-lbl">Deterministik Kapı</div>
+          <div class="io-val">checkAuditGate (tipli case:/item:/spec:/finding: hedef + birebir evidence_quote)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">↓ <span>Tüm gate'ler yeşil → Mühür &amp; Raporlar</span></div>
+
+    <!-- Stage 9 -->
+    <div class="stage t-code" data-tags="code">
+      <div class="stage-head">
+        <div class="stage-title-grp">
+          <span class="stage-num">STAGE 9</span>
+          <span class="stage-name">Verify Stamp, FinOps Raporu, PRD Analizi &amp; Karar Kutusu</span>
+        </div>
+        <div class="badges">
+          <span class="badge b-code">DETERMİNİSTİK KOD · $0</span>
+          <span class="badge b-muted">SHA-256 Mühür</span>
+        </div>
+      </div>
+      <p class="stage-desc">Kod tüm çıktıların bütünlüğünü doğrular ve hash'ler; birim maliyetleri, peak shard token'ını, güvenlik sayaçlarını ve PRD → parça → kural → case → AST satır → son sonuç zincirini üretir.</p>
+      <div class="io-grid">
+        <div class="io-box">
+          <div class="io-lbl">Girdi</div>
+          <div class="io-val">Tüm work/*, results/runs.jsonl, &lt;controlDir&gt;/attempts/*</div>
+        </div>
+        <div class="io-box out">
+          <div class="io-lbl">Handover / Raporlar</div>
+          <div class="io-val">&lt;control&gt;/verify-stamp.json, work/run-report.{md, json}, work/prd-analysis.md, work/decisions.json</div>
+        </div>
+        <div class="io-box gate">
+          <div class="io-lbl">Kod Garantisi</div>
+          <div class="io-val">runVerifyGate + arşiv redaction (copyFileRedacted) + bütçe/retry özeti</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">↓ <span>Hiçbir dış aksiyon / spec değişikliği onaysız yapılmaz</span></div>
+
+    <!-- Human Gate 2 -->
+    <div class="stage t-human" data-tags="human code">
+      <div class="stage-head">
+        <div class="stage-title-grp">
+          <span class="stage-num">KAPI 2</span>
+          <span class="stage-name">Owner Karar Kutusu (Bug, Env, Clarification &amp; Repair Onayı)</span>
+        </div>
+        <div class="badges">
+          <span class="badge b-human">İNSAN KARARI</span>
+          <span class="badge b-code">Onaylı repair → hedefe dönük yeniden koşu</span>
+        </div>
+      </div>
+      <p class="stage-desc">Sahip bug/env/clarification taslaklarını onaylar/düzenler/reddeder; repair önerilerini yalnızca <code>approved</code> veya <code>rejected</code> yapar (<code>edited</code> yasak). Onaylı repair <code>before_sha256</code> tutuyorsa uygulanır ve yalnızca etkilenen case'in triage/mapping/audit/verify adımlarını yeniden açar.</p>
+      <div class="io-grid">
+        <div class="io-box">
+          <div class="io-lbl">İncelenen</div>
+          <div class="io-val">work/decisions.json, work/run-report.md, work/prd-analysis.md</div>
+        </div>
+        <div class="io-box out">
+          <div class="io-lbl">Sonuç</div>
+          <div class="io-val">Karar kayıtları (+ onaylandıysa yamalı spec &amp; taze executionId)</div>
+        </div>
+        <div class="io-box gate">
+          <div class="io-lbl">Komutlar</div>
+          <div class="io-val">v2/cli.ts inbox · decide · retest · export</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow-row">↓ <span>Koşu sonrası ölçüm (b4ef1d1 dondurulmuş commit)</span></div>
+
+    <!-- Stage 10 Post-run Eval -->
+    <div class="stage t-hybrid" data-tags="code ai">
+      <div class="stage-head">
+        <div class="stage-title-grp">
+          <span class="stage-num">ÖLÇÜM</span>
+          <span class="stage-name">Koşu Sonrası Değerlendirme (EVAL-PROTOCOL.md)</span>
+        </div>
+        <div class="badges">
+          <span class="badge b-code">KOD: score, kill-matrix, answer-key, secret-scan ($0)</span>
+          <span class="badge b-ai-api">OPSİYONEL: Kalibreli Hakem (#179, max $8)</span>
+        </div>
+      </div>
+      <p class="stage-desc">Önce tüm deterministik metrikler alınır (bug yakalama, false draft, 3× temiz bazlı kill matrix, doğrudan <code>$WS</code> üzerinden answer-key, redaction taraması). LLM hakemi yalnızca <code>#179</code> onayı + 60-madde kalibrasyonda <code>κ ≥ 0.6</code> geçerse kullanılır.</p>
+      <div class="io-grid">
+        <div class="io-box">
+          <div class="io-lbl">Deterministik ($0)</div>
+          <div class="io-val">scripts/score.ts · v2/evals/kill-matrix.ts · scripts/answer-key.ts compare</div>
+        </div>
+        <div class="io-box out">
+          <div class="io-lbl">Çıktılar ($OUT/)</div>
+          <div class="io-val">verify-stamp.sha256, run-report.*, prd-analysis.*, kill-matrix.*, score/, secret-scan.json</div>
+        </div>
+        <div class="io-box gate">
+          <div class="io-lbl">Hakem &amp; Audit Eval</div>
+          <div class="io-val">calibrate.ts (κ ≥ 0.6, temp=0, cross-family) + audit-defects/eval.ts (12 hata × 3)</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Dual-Jail Security Architecture Strip -->
+  <div class="sec-box">
+    <div class="sec-title">
+      <span>Güvenlik &amp; Çalıştırma Sınırı: Çift-Jail + Host MCP Broker</span>
+      <span class="badge b-code">macOS Seatbelt · Linux bwrap / container</span>
+    </div>
+    <div class="sec-flow">
+      <div class="sec-node">
+        <strong class="c-ai-sub">1. Ajan Jail (OpenCode)</strong>
+        <ul>
+          <li>Bash / shell tamamen kapalı</li>
+          <li>Yalnızca <code>reads:</code> / <code>writes:</code> izni</li>
+          <li>İzole XDG + özel TMPDIR</li>
+          <li>Ağ: yalnız loopback + egress proxy</li>
+        </ul>
+      </div>
+      <div class="sec-arrow">⇄</div>
+      <div class="sec-node">
+        <strong class="c-code">2. Host MCP Broker (qa-bench)</strong>
+        <ul>
+          <li>Jail dışında, job-özel bearer token</li>
+          <li>Rol bazlı araç izni (server tarafı)</li>
+          <li><code>spec_lint/list/run</code>, <code>aria_snapshot</code></li>
+          <li>5 read-only connector + JSONL log</li>
+        </ul>
+      </div>
+      <div class="sec-arrow">→</div>
+      <div class="sec-node">
+        <strong class="c-ai-api">3. Runner Jail (Playwright)</strong>
+        <ul>
+          <li>Model anahtarı / auth home YOK</li>
+          <li>Sadece spec + izole resultsDir</li>
+          <li>Yalnız yerel stack (4010, 4021–23, 5173)</li>
+          <li>Dış ağ tamamen engelli</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">Kaynaklar: v2/roles.yaml · v2/CONTRACTS.md · v2/EVAL-PROTOCOL.md · docs/architecture-v2.md</div>
+</div>
+
+<script>
+  const pills = document.querySelectorAll('.pill');
+  const stages = document.querySelectorAll('.stage');
+  pills.forEach((pill) => {
+    pill.addEventListener('click', () => {
+      pills.forEach((p) => p.classList.remove('active'));
+      pill.classList.add('active');
+      const filter = pill.dataset.filter;
+      stages.forEach((st) => {
+        if (filter === 'all') {
+          st.classList.remove('dim');
+        } else {
+          const tags = (st.dataset.tags || '').split(' ');
+          st.classList.toggle('dim', !tags.includes(filter));
+        }
+      });
+    });
+  });
+
+  const btn = document.getElementById('themeToggle');
+  btn.addEventListener('click', () => {
+    const root = document.documentElement;
+    const isDark = root.dataset.theme === 'dark' ||
+      (!root.dataset.theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    root.dataset.theme = isDark ? 'light' : 'dark';
+  });
+</script>
+</body>
+</html>

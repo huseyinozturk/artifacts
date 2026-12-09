@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Artifacts — huseyinozturk</title>
+<style>
+  :root {
+    --bg: #f8f9fb; --card: #ffffff; --fg: #14161a; --muted: #5b6270;
+    --border: #dfe3ec; --accent: #4f46e5; --pub: #15803d; --lock: #b45309;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d0f14; --card: #141821; --fg: #eceef4; --muted: #9aa3b2;
+      --border: #272f40; --accent: #818cf8; --pub: #34d399; --lock: #fbbf24;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 36px 20px; }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  .sub { margin: 0 0 22px; color: var(--muted); font-size: 13.5px; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .item {
+    display: block; text-decoration: none; color: inherit;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px; transition: border-color 0.15s;
+  }
+  .item:hover { border-color: var(--accent); }
+  .item-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .item-title { font-weight: 700; font-size: 14.5px; }
+  .item-meta { margin-top: 4px; font-size: 12px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; }
+  .badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+  .b-pub { color: var(--pub); }
+  .b-lock { color: var(--lock); }
+  .empty { color: var(--muted); font-size: 13.5px; }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>Artifacts</h1>
+    <p class="sub">Paylaşılan bağımsız HTML diyagramları ve görsel akışlar.</p>
+    <div class="list">
+      <a class="item" href="./v2-pipeline-flow.html">
+        <div class="item-top">
+          <span class="item-title">Agentic QA v2 — Uçtan Uca Faz, Rol, Handover ve Deterministik Kapı Akışı</span>
+          <span class="badge b-pub">Public</span>
+        </div>
+        <div class="item-meta">v2-pipeline-flow.html · 2026-12-09</div>
+      </a>
+    </div>
+  </main>
+</body>
+</html>
