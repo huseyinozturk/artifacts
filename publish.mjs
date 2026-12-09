@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Publish a standalone HTML artifact to GitHub Pages (public by default,
-// or AES-256-GCM + PBKDF2-SHA256 password-encrypted with --lock).
+// Manage standalone HTML artifacts on GitHub Pages (public or AES-256-GCM password-locked).
 //
-// Usage:
-//   node ~/artifacts/publish.mjs <path/to/file.html> [--slug name] [--title "Title"] [--lock] [--unlisted] [--no-push]
-//
-// Password for --lock can be entered interactively or passed via ARTIFACT_PASSWORD env var.
+// Commands:
+//   node ~/artifacts/publish.mjs <file.html> [--slug name] [--title "Title"] [--lock] [--unlisted] [--password-stdin] [--no-push]
+//   node ~/artifacts/publish.mjs inspect <url-or-slug>
+//   node ~/artifacts/publish.mjs lock <url-or-slug-or-file> [--unlisted] [--password-stdin] [--no-push]
+//   node ~/artifacts/publish.mjs unlock <url-or-slug> [--password-stdin] [--no-push]
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,27 +20,75 @@ const BASE_URL = 'https://huseyinozturk.github.io/artifacts';
 const PBKDF2_ITERS = 600_000;
 
 function usage(exitCode = 2) {
-  console.error(
-    'Usage: node ~/artifacts/publish.mjs <file.html> [--slug <name>] [--title "<title>"] [--lock] [--unlisted] [--no-push]',
-  );
+  console.error([
+    'Usage:',
+    '  node ~/artifacts/publish.mjs <file.html> [--slug <name>] [--title "<title>"] [--lock] [--unlisted] [--password-stdin] [--no-push]',
+    '  node ~/artifacts/publish.mjs inspect <url-or-slug>',
+    '  node ~/artifacts/publish.mjs lock <url-or-slug-or-file> [--unlisted] [--password-stdin] [--no-push]',
+    '  node ~/artifacts/publish.mjs unlock <url-or-slug> [--password-stdin] [--no-push]',
+  ].join('\n'));
   process.exit(exitCode);
 }
 
 function parseArgs(argv) {
-  const opts = { file: '', slug: '', title: '', lock: false, unlisted: false, push: true };
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
+  let command = 'publish';
+  const rest = [...argv];
+  if (rest[0] === 'inspect' || rest[0] === 'lock' || rest[0] === 'unlock') {
+    command = rest.shift();
+  }
+  const opts = {
+    command,
+    target: '',
+    slug: '',
+    title: '',
+    lock: command === 'lock',
+    unlisted: false,
+    passwordStdin: false,
+    push: true,
+  };
+  for (let i = 0; i < rest.length; i++) {
+    const arg = rest[i];
     if (arg === '--help' || arg === '-h') usage(0);
     else if (arg === '--lock') opts.lock = true;
     else if (arg === '--unlisted') opts.unlisted = true;
+    else if (arg === '--password-stdin') opts.passwordStdin = true;
     else if (arg === '--no-push') opts.push = false;
-    else if (arg === '--slug' && argv[i + 1]) opts.slug = argv[++i];
-    else if (arg === '--title' && argv[i + 1]) opts.title = argv[++i];
-    else if (!arg.startsWith('-') && !opts.file) opts.file = arg;
+    else if (arg === '--slug' && rest[i + 1]) opts.slug = rest[++i];
+    else if (arg === '--title' && rest[i + 1]) opts.title = rest[++i];
+    else if (!arg.startsWith('-') && !opts.target) opts.target = arg;
     else usage(2);
   }
-  if (!opts.file) usage(2);
+  if (!opts.target) usage(2);
   return opts;
+}
+
+function sanitizeSlug(raw) {
+  const s = raw.toLowerCase().replace(/\.html$/i, '').replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!s || s === 'index') return '';
+  return s;
+}
+
+function resolveTarget(target, explicitSlug = '') {
+  const trimmed = target.trim();
+  // 1) Local file path that exists on disk
+  const resolvedLocal = path.resolve(trimmed);
+  if (fs.existsSync(resolvedLocal) && fs.statSync(resolvedLocal).isFile()) {
+    const slug = sanitizeSlug(explicitSlug || path.basename(resolvedLocal, path.extname(resolvedLocal)));
+    return { kind: 'local', localPath: resolvedLocal, slug, fileName: slug ? `${slug}.html` : '' };
+  }
+  // 2) URL (GitHub Pages or GitHub repo blob/raw URL) or bare slug / filename
+  let candidate = trimmed;
+  try {
+    const u = new URL(trimmed);
+    const parts = u.pathname.split('/').filter(Boolean);
+    candidate = decodeURIComponent(parts[parts.length - 1] || '');
+  } catch {
+    candidate = path.basename(trimmed);
+  }
+  const slug = sanitizeSlug(explicitSlug || candidate);
+  const fileName = slug ? `${slug}.html` : '';
+  const repoFile = fileName ? path.join(REPO_DIR, fileName) : '';
+  return { kind: 'repo', repoFile, slug, fileName };
 }
 
 function extractHtmlTitle(html, fallback) {
@@ -52,7 +100,41 @@ function escapeHtml(str) {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function promptPassword(promptText) {
+function parseEncryptedHtml(html) {
+  const saltM = /const SALT = "([A-Za-z0-9+/=]+)";/.exec(html);
+  const ivM = /const IV = "([A-Za-z0-9+/=]+)";/.exec(html);
+  const payloadM = /const PAYLOAD = "([A-Za-z0-9+/=]+)";/.exec(html);
+  const itersM = /const ITERS = (\d+);/.exec(html);
+  if (!saltM || !ivM || !payloadM || !itersM) return null;
+  return {
+    salt: Buffer.from(saltM[1], 'base64'),
+    iv: Buffer.from(ivM[1], 'base64'),
+    payload: Buffer.from(payloadM[1], 'base64'),
+    iters: Number(itersM[1]),
+  };
+}
+
+function decryptHtml(html, password) {
+  const parsed = parseEncryptedHtml(html);
+  if (!parsed) throw new Error('Bu dosya şifreli bir artifact değil.');
+  if (parsed.payload.length < 16) throw new Error('Şifreli veri bozuk.');
+  const ciphertext = parsed.payload.subarray(0, parsed.payload.length - 16);
+  const authTag = parsed.payload.subarray(parsed.payload.length - 16);
+  const key = crypto.pbkdf2Sync(password, parsed.salt, parsed.iters, 32, 'sha256');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, parsed.iv);
+  decipher.setAuthTag(authTag);
+  try {
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+  } catch {
+    throw new Error('Parola hatalı.');
+  }
+}
+
+function readPassword(opts, promptText) {
+  if (opts.passwordStdin) {
+    const data = fs.readFileSync(0, 'utf8').replace(/\r?\n$/, '');
+    return Promise.resolve(data);
+  }
   if (process.env.ARTIFACT_PASSWORD) {
     return Promise.resolve(process.env.ARTIFACT_PASSWORD);
   }
@@ -76,7 +158,6 @@ function encryptHtml(plaintextHtml, password, title) {
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   const encrypted = Buffer.concat([cipher.update(plaintextHtml, 'utf8'), cipher.final()]);
   const tag = cipher.getAuthTag();
-  // Web Crypto AES-GCM expects ciphertext || authTag concatenated.
   const payload = Buffer.concat([encrypted, tag]).toString('base64');
   const saltB64 = salt.toString('base64');
   const ivB64 = iv.toString('base64');
@@ -182,9 +263,8 @@ function encryptHtml(plaintextHtml, password, title) {
 }
 
 function renderIndex(items) {
-  const visible = items.filter((item) => !item.unlisted);
-  const rows = visible.length
-    ? visible
+  const rows = items.length
+    ? items
         .map(
           (item) => `      <a class="item" href="./${encodeURIComponent(item.file)}">
         <div class="item-top">
@@ -251,66 +331,112 @@ ${rows}
 `;
 }
 
-function git(...args) {
-  const res = spawnSync('git', args, { cwd: REPO_DIR, stdio: 'inherit' });
-  if (res.status !== 0) process.exit(res.status ?? 1);
+function loadManifest() {
+  return fs.existsSync(MANIFEST_PATH) ? JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8')) : [];
 }
 
-async function main() {
-  const opts = parseArgs(process.argv.slice(2));
-  const srcPath = path.resolve(opts.file);
-  if (!fs.existsSync(srcPath)) {
-    console.error(`File not found: ${srcPath}`);
-    process.exit(1);
-  }
-  const rawHtml = fs.readFileSync(srcPath, 'utf8');
-  const rawSlug = (opts.slug || path.basename(srcPath, path.extname(srcPath)))
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  if (!rawSlug || rawSlug === 'index') {
-    console.error('Invalid slug (must be non-empty and not "index").');
-    process.exit(1);
-  }
-  const fileName = `${rawSlug}.html`;
-  const title = opts.title || extractHtmlTitle(rawHtml, rawSlug);
-
-  let outHtml = rawHtml;
-  if (opts.lock) {
-    const pw = await promptPassword('Parola girin: ');
-    if (!pw || pw.length < 4) {
-      console.error('Parola en az 4 karakter olmalıdır.');
-      process.exit(1);
-    }
-    outHtml = encryptHtml(rawHtml, pw, title);
-  }
-
-  fs.writeFileSync(path.join(REPO_DIR, fileName), outHtml, 'utf8');
-
+function updateIndexAndStage(fileName, entry, removeFromList) {
   const toAdd = [fileName];
-  if (!opts.unlisted) {
-    const manifest = fs.existsSync(MANIFEST_PATH) ? JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8')) : [];
-    const updatedAt = new Date().toISOString().slice(0, 10);
-    const next = [
-      { file: fileName, title, locked: opts.lock, updatedAt },
-      ...manifest.filter((item) => item.file !== fileName),
-    ];
+  const manifest = loadManifest();
+  const filtered = manifest.filter((item) => item.file !== fileName);
+  const next = removeFromList ? filtered : [entry, ...filtered];
+  if (!removeFromList || filtered.length !== manifest.length) {
     fs.writeFileSync(MANIFEST_PATH, JSON.stringify(next, null, 2) + '\n', 'utf8');
     fs.writeFileSync(INDEX_PATH, renderIndex(next), 'utf8');
     toAdd.push('artifacts.json', 'index.html');
   }
-
-  git('add', ...toAdd);
-  const status = spawnSync('git', ['diff', '--cached', '--quiet'], { cwd: REPO_DIR });
-  if (status.status !== 0) {
-    git('commit', '-m', `Publish ${fileName}${opts.lock ? ' (locked)' : ''}`);
-  }
-  if (opts.push) {
-    git('push', 'origin', 'main');
-  }
-  console.log(`\nURL: ${BASE_URL}/${fileName}`);
-  if (opts.lock) console.log('Mod: AES-256-GCM parola korumalı (parola repo/git içine kaydedilmedi)');
-  if (opts.unlisted) console.log('Listeleme: unlisted (index.html içinde görünmez)');
+  return toAdd;
 }
 
-main();
+function git(...args) {
+  const res = spawnSync('git', args, { cwd: REPO_DIR, encoding: 'utf8' });
+  if (res.status !== 0) {
+    throw new Error((res.stderr || res.stdout || `git ${args.join(' ')} failed`).trim());
+  }
+  return res.stdout;
+}
+
+function commitAndPush(toAdd, message, push) {
+  git('add', ...toAdd);
+  const diff = spawnSync('git', ['diff', '--cached', '--quiet'], { cwd: REPO_DIR });
+  if (diff.status !== 0) {
+    git('commit', '-m', message);
+  }
+  if (push) {
+    git('push', 'origin', 'main');
+  }
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const resolved = resolveTarget(opts.target, opts.slug);
+
+  if (opts.command === 'inspect') {
+    if (!resolved.slug) {
+      console.log(JSON.stringify({ exists: false, error: 'Geçersiz link veya dosya adı.' }));
+      return;
+    }
+    const repoPath = path.join(REPO_DIR, resolved.fileName);
+    if (!fs.existsSync(repoPath)) {
+      console.log(JSON.stringify({ exists: false, slug: resolved.slug, file: resolved.fileName, url: `${BASE_URL}/${resolved.fileName}` }));
+      return;
+    }
+    const html = fs.readFileSync(repoPath, 'utf8');
+    const locked = parseEncryptedHtml(html) !== null;
+    const title = extractHtmlTitle(html, resolved.slug).replace(/\s*—\s*Korumalı Sayfa$/, '');
+    console.log(JSON.stringify({ exists: true, slug: resolved.slug, file: resolved.fileName, locked, title, url: `${BASE_URL}/${resolved.fileName}` }));
+    return;
+  }
+
+  if (opts.command === 'unlock') {
+    if (!resolved.slug) throw new Error('Geçersiz link veya dosya adı.');
+    const repoPath = path.join(REPO_DIR, resolved.fileName);
+    if (!fs.existsSync(repoPath)) throw new Error(`Yayınlı dosya bulunamadı: ${resolved.fileName}`);
+    const currentHtml = fs.readFileSync(repoPath, 'utf8');
+    if (!parseEncryptedHtml(currentHtml)) {
+      throw new Error(`${resolved.fileName} zaten şifresiz (Public) durumda.`);
+    }
+    const pw = await readPassword(opts, 'Mevcut parolayı girin: ');
+    if (!pw) throw new Error('Parola boş olamaz.');
+    const plainHtml = decryptHtml(currentHtml, pw);
+    const title = opts.title || extractHtmlTitle(plainHtml, resolved.slug);
+    fs.writeFileSync(repoPath, plainHtml, 'utf8');
+    const updatedAt = new Date().toISOString().slice(0, 10);
+    const toAdd = updateIndexAndStage(resolved.fileName, { file: resolved.fileName, title, locked: false, updatedAt }, false);
+    commitAndPush(toAdd, `Unlock ${resolved.fileName} (public)`, opts.push);
+    console.log(`${BASE_URL}/${resolved.fileName}`);
+    return;
+  }
+
+  // publish or lock
+  if (!resolved.slug) throw new Error('Geçersiz dosya adı / slug.');
+  const srcPath = resolved.kind === 'local' ? resolved.localPath : resolved.repoFile;
+  if (!fs.existsSync(srcPath)) throw new Error(`Dosya bulunamadı: ${opts.target}`);
+  const rawHtml = fs.readFileSync(srcPath, 'utf8');
+  if (opts.lock && parseEncryptedHtml(rawHtml)) {
+    throw new Error(`${resolved.fileName} zaten şifreli durumda.`);
+  }
+  const title = opts.title || extractHtmlTitle(rawHtml, resolved.slug);
+
+  let outHtml = rawHtml;
+  if (opts.lock) {
+    const pw = await readPassword(opts, 'Yeni parola girin: ');
+    if (!pw || pw.length < 4) throw new Error('Parola en az 4 karakter olmalıdır.');
+    outHtml = encryptHtml(rawHtml, pw, title);
+  }
+
+  fs.writeFileSync(path.join(REPO_DIR, resolved.fileName), outHtml, 'utf8');
+  const updatedAt = new Date().toISOString().slice(0, 10);
+  const toAdd = updateIndexAndStage(
+    resolved.fileName,
+    { file: resolved.fileName, title, locked: opts.lock, updatedAt },
+    opts.unlisted,
+  );
+  commitAndPush(toAdd, `${opts.lock ? 'Lock' : 'Publish'} ${resolved.fileName}`, opts.push);
+  console.log(`${BASE_URL}/${resolved.fileName}`);
+}
+
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exit(1);
+});

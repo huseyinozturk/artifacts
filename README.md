@@ -5,12 +5,15 @@ Standalone HTML visuals published on GitHub Pages (`https://huseyinozturk.github
 ## Usage
 
 ```sh
-# 1. Public (default)
+# 1. Publish public (default)
 node ~/artifacts/publish.mjs /path/to/page.html
 
-# 2. Password-protected (AES-256-GCM + PBKDF2-SHA256 600k iterations, client-side Web Crypto)
+# 2. Publish password-protected (AES-256-GCM + PBKDF2-SHA256 600k iterations, client-side Web Crypto)
 node ~/artifacts/publish.mjs /path/to/page.html --lock
 
-# 3. Password-protected + unlisted (omitted from index.html and artifacts.json)
-node ~/artifacts/publish.mjs /path/to/page.html --lock --unlisted
+# 3. Lock an already-published page by URL or slug (optionally --unlisted to omit from index.html)
+node ~/artifacts/publish.mjs lock https://huseyinozturk.github.io/artifacts/v2-pipeline-flow.html
+
+# 4. Unlock a locked page back to public (requires existing password)
+node ~/artifacts/publish.mjs unlock https://huseyinozturk.github.io/artifacts/v2-pipeline-flow.html
 ```
