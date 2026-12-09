@@ -3,6 +3,7 @@
 //
 // Commands:
 //   node ~/artifacts/publish.mjs <file.html> [--slug name] [--title "Title"] [--lock] [--unlisted] [--password-stdin] [--no-push]
+//   node ~/artifacts/publish.mjs list [--json]
 //   node ~/artifacts/publish.mjs inspect <url-or-slug>
 //   node ~/artifacts/publish.mjs lock <url-or-slug-or-file> [--unlisted] [--password-stdin] [--no-push]
 //   node ~/artifacts/publish.mjs unlock <url-or-slug> [--password-stdin] [--no-push]
@@ -23,6 +24,7 @@ function usage(exitCode = 2) {
   console.error([
     'Usage:',
     '  node ~/artifacts/publish.mjs <file.html> [--slug <name>] [--title "<title>"] [--lock] [--unlisted] [--password-stdin] [--no-push]',
+    '  node ~/artifacts/publish.mjs list [--json]',
     '  node ~/artifacts/publish.mjs inspect <url-or-slug>',
     '  node ~/artifacts/publish.mjs lock <url-or-slug-or-file> [--unlisted] [--password-stdin] [--no-push]',
     '  node ~/artifacts/publish.mjs unlock <url-or-slug> [--password-stdin] [--no-push]',
@@ -33,7 +35,7 @@ function usage(exitCode = 2) {
 function parseArgs(argv) {
   let command = 'publish';
   const rest = [...argv];
-  if (rest[0] === 'inspect' || rest[0] === 'lock' || rest[0] === 'unlock') {
+  if (rest[0] === 'list' || rest[0] === 'inspect' || rest[0] === 'lock' || rest[0] === 'unlock') {
     command = rest.shift();
   }
   const opts = {
@@ -43,6 +45,7 @@ function parseArgs(argv) {
     title: '',
     lock: command === 'lock',
     unlisted: false,
+    json: false,
     passwordStdin: false,
     push: true,
   };
@@ -51,6 +54,7 @@ function parseArgs(argv) {
     if (arg === '--help' || arg === '-h') usage(0);
     else if (arg === '--lock') opts.lock = true;
     else if (arg === '--unlisted') opts.unlisted = true;
+    else if (arg === '--json') opts.json = true;
     else if (arg === '--password-stdin') opts.passwordStdin = true;
     else if (arg === '--no-push') opts.push = false;
     else if (arg === '--slug' && rest[i + 1]) opts.slug = rest[++i];
@@ -58,7 +62,7 @@ function parseArgs(argv) {
     else if (!arg.startsWith('-') && !opts.target) opts.target = arg;
     else usage(2);
   }
-  if (!opts.target) usage(2);
+  if (command !== 'list' && !opts.target) usage(2);
   return opts;
 }
 
@@ -367,8 +371,59 @@ function commitAndPush(toAdd, message, push) {
   }
 }
 
+function listAllArtifacts() {
+  const manifest = loadManifest();
+  const listedSet = new Set(manifest.map((m) => m.file));
+  const files = fs
+    .readdirSync(REPO_DIR)
+    .filter((f) => f.endsWith('.html') && f !== 'index.html')
+    .sort();
+  return files.map((file) => {
+    const full = path.join(REPO_DIR, file);
+    const html = fs.readFileSync(full, 'utf8');
+    const stat = fs.statSync(full);
+    const locked = parseEncryptedHtml(html) !== null;
+    const listed = listedSet.has(file);
+    const slug = file.replace(/\.html$/i, '');
+    const title = extractHtmlTitle(html, slug).replace(/\s*—\s*Korumalı Sayfa$/, '');
+    return {
+      file,
+      slug,
+      title,
+      url: `${BASE_URL}/${file}`,
+      locked,
+      listed,
+      updatedAt: stat.mtime.toISOString().slice(0, 10),
+    };
+  });
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+
+  if (opts.command === 'list') {
+    const items = listAllArtifacts();
+    if (opts.json) {
+      console.log(JSON.stringify(items, null, 2));
+      return;
+    }
+    if (!items.length) {
+      console.log('(Henüz yayınlanmış HTML yok)');
+      return;
+    }
+    for (const item of items) {
+      const status = item.locked
+        ? item.listed
+          ? '[ŞİFRELİ]'
+          : '[ŞİFRELİ · LİSTE DIŞI]'
+        : item.listed
+          ? '[PUBLIC]'
+          : '[PUBLIC · LİSTE DIŞI]';
+      console.log(`${status} ${item.file} — ${item.url}`);
+    }
+    return;
+  }
+
   const resolved = resolveTarget(opts.target, opts.slug);
 
   if (opts.command === 'inspect') {

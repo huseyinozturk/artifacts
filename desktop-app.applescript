@@ -1,4 +1,4 @@
--- Artifacts Yöneticisi — Tek butonla GitHub Pages artifact kilitle / kilidi aç / yeni yayınla
+-- Artifacts Yöneticisi — Tüm dökümanları (liste dışı dahil) listele, link kopyala, kilitle, kilidi aç, yeni HTML yayınla
 property envPrefix : "export PATH=\"/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin\"; "
 property nodeBin : "/opt/homebrew/bin/node"
 
@@ -7,6 +7,53 @@ on getScriptPath()
 end getScriptPath
 
 on run
+	try
+		set listCmd to envPrefix & nodeBin & " " & quoted form of (my getScriptPath()) & " list --json"
+		set rawJson to do shell script listCmd
+		set fmtCmd to envPrefix & nodeBin & " -e " & quoted form of "const items = JSON.parse(process.argv[1]); for (const x of items) { const tag = x.locked ? (x.listed ? '[ŞİFRELİ]' : '[ŞİFRELİ · LİSTE DIŞI]') : (x.listed ? '[PUBLIC]' : '[PUBLIC · LİSTE DIŞI]'); console.log(`${tag} ${x.file} — ${x.title}`); }" & " " & quoted form of rawJson
+		set formattedLines to do shell script fmtCmd
+	on error errMsg
+		display alert "Liste okunamadı" message errMsg as critical
+		return
+	end try
+
+	set menuItems to {}
+	if formattedLines is not "" then
+		set oldDelim to AppleScript's text item delimiters
+		set AppleScript's text item delimiters to return
+		set docRows to text items of formattedLines
+		set AppleScript's text item delimiters to oldDelim
+		repeat with r in docRows
+			if (r as text) is not "" then set end of menuItems to (r as text)
+		end repeat
+	end if
+
+	set end of menuItems to "────────────────────────"
+	set end of menuItems to "+ Yeni HTML Yayınla..."
+	set end of menuItems to "Link Yapıştırarak İşlem Yap..."
+
+	set chosen to choose from list menuItems with title "Artifacts Yöneticisi" with prompt "Döküman seç (liste dışı olanlar dahil hepsi burada):" OK button name "Seç" cancel button name "Kapat"
+	if chosen is false then return
+	set picked to item 1 of chosen
+
+	if picked is "────────────────────────" then return
+	if picked is "+ Yeni HTML Yayınla..." then
+		my publishNewFile()
+		return
+	end if
+	if picked is "Link Yapıştırarak İşlem Yap..." then
+		my promptAndManageLink()
+		return
+	end if
+
+	-- Extract filename from "[TAG] <file.html> — <title>"
+	set extractCmd to envPrefix & nodeBin & " -e " & quoted form of "const s = process.argv[1]; const m = /\\]\\s+([^\\s]+\\.html)\\b/.exec(s); console.log(m ? m[1] : '');" & " " & quoted form of picked
+	set fileName to do shell script extractCmd
+	if fileName is "" then return
+	my manageDocument(fileName)
+end run
+
+on promptAndManageLink()
 	set prefill to ""
 	try
 		set clipText to the clipboard as text
@@ -16,29 +63,17 @@ on run
 	end try
 
 	try
-		set mainDialog to display dialog "Kilitlemek veya kilidini kaldırmak istediğin sayfanın linkini yapıştır (veya dosya adını yaz):" default answer prefill with title "Artifacts Yöneticisi" buttons {"Vazgeç", "Yeni HTML Yayınla", "Devam Et"} default button "Devam Et"
+		set linkDialog to display dialog "Linki yapıştır (veya dosya adını yaz):" default answer prefill with title "Link ile İşlem" buttons {"Vazgeç", "Devam Et"} default button "Devam Et"
 	on error
 		return
 	end try
+	if button returned of linkDialog is "Vazgeç" then return
+	set targetLink to text returned of linkDialog
+	if targetLink is "" then return
+	my manageDocument(targetLink)
+end promptAndManageLink
 
-	set btn to button returned of mainDialog
-	if btn is "Vazgeç" then return
-
-	if btn is "Yeni HTML Yayınla" then
-		my publishNewFile()
-		return
-	end if
-
-	set targetLink to text returned of mainDialog
-	if targetLink is "" then
-		display alert "Link boş" message "Lütfen kilitlemek veya kilidini açmak istediğin sayfanın linkini yapıştır." as warning
-		return
-	end if
-
-	my toggleExisting(targetLink)
-end run
-
-on toggleExisting(targetLink)
+on manageDocument(targetLink)
 	try
 		set inspectCmd to envPrefix & nodeBin & " " & quoted form of (my getScriptPath()) & " inspect " & quoted form of targetLink
 		set rawJson to do shell script inspectCmd
@@ -60,14 +95,28 @@ on toggleExisting(targetLink)
 	set pageUrl to item 4 of parts
 
 	if doesExist is not "1" then
-		display alert "Sayfa bulunamadı" message ("Yayınlanmış artifact bulunamadı: " & targetLink & return & return & "Yeni bir yerel HTML dosyası yayınlamak için \"Yeni HTML Yayınla\" düğmesini kullanabilirsin.") as warning
+		display alert "Sayfa bulunamadı" message ("Yayınlanmış artifact bulunamadı: " & targetLink) as warning
 		return
 	end if
 
 	if isLocked is "0" then
-		-- Currently PUBLIC -> LOCK
 		try
-			set pwDialog to display dialog (fileName & " şu an PUBLIC." & return & return & "Kilitlemek için yeni parola gir (en az 4 karakter):") default answer "" with hidden answer with title "Sayfayı Kilitle" buttons {"Vazgeç", "Liste Dışı + Kilitle", "Kilitle"} default button "Kilitle"
+			set actDialog to display dialog (fileName & " — Durum: PUBLIC" & return & return & pageUrl) with title "Döküman İşlemi" buttons {"Linki Kopyala / Aç", "Kilitle", "Vazgeç"} default button "Linki Kopyala / Aç"
+		on error
+			return
+		end try
+		set actBtn to button returned of actDialog
+		if actBtn is "Vazgeç" then return
+		if actBtn is "Linki Kopyala / Aç" then
+			set the clipboard to pageUrl
+			set openD to display dialog ("Link panoya kopyalandı:" & return & return & pageUrl) with title "Artifacts Yöneticisi" buttons {"Tamam", "Tarayıcıda Aç"} default button "Tarayıcıda Aç"
+			if button returned of openD is "Tarayıcıda Aç" then open location pageUrl
+			return
+		end if
+
+		-- Lock flow
+		try
+			set pwDialog to display dialog (fileName & " için yeni parola gir (en az 4 karakter):") default answer "" with hidden answer with title "Sayfayı Kilitle" buttons {"Vazgeç", "Liste Dışı + Kilitle", "Kilitle"} default button "Kilitle"
 		on error
 			return
 		end try
@@ -82,7 +131,7 @@ on toggleExisting(targetLink)
 		if pwBtn is "Liste Dışı + Kilitle" then set extraFlag to " --unlisted"
 
 		try
-			set runCmd to envPrefix & "printf '%s' " & quoted form of pw & " | " & nodeBin & " " & quoted form of (my getScriptPath()) & " lock " & quoted form of targetLink & " --password-stdin" & extraFlag
+			set runCmd to envPrefix & "printf '%s' " & quoted form of pw & " | " & nodeBin & " " & quoted form of (my getScriptPath()) & " lock " & quoted form of fileName & " --password-stdin" & extraFlag
 			set finalUrl to do shell script runCmd
 			set the clipboard to finalUrl
 			set doneDialog to display dialog ("Kilitlendi ve GitHub Pages'e gönderildi (~30 sn içinde güncellenir)." & return & return & finalUrl & return & "(Link panoya kopyalandı)") with title "Artifacts Yöneticisi" buttons {"Tamam", "Tarayıcıda Aç"} default button "Tamam"
@@ -91,9 +140,23 @@ on toggleExisting(targetLink)
 			display alert "Kilitleme başarısız" message errMsg as critical
 		end try
 	else
-		-- Currently LOCKED -> UNLOCK
 		try
-			set pwDialog to display dialog (fileName & " şu an ŞİFRELİ." & return & return & "Kilidi kaldırıp PUBLIC yapmak için mevcut parolayı gir:") default answer "" with hidden answer with title "Kilidi Kaldır" buttons {"Vazgeç", "Kilidi Kaldır (Public)"} default button "Kilidi Kaldır (Public)"
+			set actDialog to display dialog (fileName & " — Durum: ŞİFRELİ" & return & return & pageUrl) with title "Döküman İşlemi" buttons {"Linki Kopyala / Aç", "Kilidi Kaldır (Public)", "Vazgeç"} default button "Linki Kopyala / Aç"
+		on error
+			return
+		end try
+		set actBtn to button returned of actDialog
+		if actBtn is "Vazgeç" then return
+		if actBtn is "Linki Kopyala / Aç" then
+			set the clipboard to pageUrl
+			set openD to display dialog ("Link panoya kopyalandı:" & return & return & pageUrl) with title "Artifacts Yöneticisi" buttons {"Tamam", "Tarayıcıda Aç"} default button "Tarayıcıda Aç"
+			if button returned of openD is "Tarayıcıda Aç" then open location pageUrl
+			return
+		end if
+
+		-- Unlock flow
+		try
+			set pwDialog to display dialog (fileName & " kilidini kaldırıp PUBLIC yapmak için mevcut parolayı gir:") default answer "" with hidden answer with title "Kilidi Kaldır" buttons {"Vazgeç", "Kilidi Kaldır (Public)"} default button "Kilidi Kaldır (Public)"
 		on error
 			return
 		end try
@@ -101,7 +164,7 @@ on toggleExisting(targetLink)
 		set pw to text returned of pwDialog
 
 		try
-			set runCmd to envPrefix & "printf '%s' " & quoted form of pw & " | " & nodeBin & " " & quoted form of (my getScriptPath()) & " unlock " & quoted form of targetLink & " --password-stdin"
+			set runCmd to envPrefix & "printf '%s' " & quoted form of pw & " | " & nodeBin & " " & quoted form of (my getScriptPath()) & " unlock " & quoted form of fileName & " --password-stdin"
 			set finalUrl to do shell script runCmd
 			set the clipboard to finalUrl
 			set doneDialog to display dialog ("Kilit kaldırıldı, sayfa artık PUBLIC (~30 sn içinde güncellenir)." & return & return & finalUrl & return & "(Link panoya kopyalandı)") with title "Artifacts Yöneticisi" buttons {"Tamam", "Tarayıcıda Aç"} default button "Tamam"
@@ -110,7 +173,7 @@ on toggleExisting(targetLink)
 			display alert "Kilit açılamadı" message errMsg as critical
 		end try
 	end if
-end toggleExisting
+end manageDocument
 
 on publishNewFile()
 	try
