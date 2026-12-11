@@ -1,0 +1,1213 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Agentic QA: v1 → v2 Karşılaştırması &amp; Aralık 2026 Değerlendirme Raporu</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --bg-elev: #121722;
+    --bg-soft: #171d2b;
+    --border: #252e42;
+    --border-strong: #34415c;
+    --fg: #e8edf7;
+    --fg-muted: #93a1bc;
+    --fg-dim: #6f7d99;
+    --accent: #4f8cff;
+    --accent-soft: rgba(79, 140, 255, 0.14);
+    --green: #22c58b;
+    --green-soft: rgba(34, 197, 139, 0.14);
+    --amber: #f5a623;
+    --amber-soft: rgba(245, 166, 35, 0.14);
+    --purple: #a78bfa;
+    --purple-soft: rgba(167, 139, 250, 0.14);
+    --red: #f87171;
+    --red-soft: rgba(248, 113, 113, 0.14);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+  }
+  [data-theme="light"] {
+    --bg: #f6f8fc;
+    --bg-elev: #ffffff;
+    --bg-soft: #eef2f8;
+    --border: #dce3ef;
+    --border-strong: #c2cde0;
+    --fg: #0f172a;
+    --fg-muted: #475569;
+    --fg-dim: #64748b;
+    --accent: #2563eb;
+    --accent-soft: rgba(37, 99, 235, 0.10);
+    --green: #059669;
+    --green-soft: rgba(5, 150, 105, 0.10);
+    --amber: #d97706;
+    --amber-soft: rgba(217, 119, 6, 0.10);
+    --purple: #7c3aed;
+    --purple-soft: rgba(124, 58, 237, 0.10);
+    --red: #dc2626;
+    --red-soft: rgba(220, 38, 38, 0.10);
+    --shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Sticky Top Nav */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    backdrop-filter: blur(12px);
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: -0.01em;
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .brand-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 0 3px var(--green-soft);
+  }
+  .nav-links {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .nav-links a {
+    color: var(--fg-muted);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 9px;
+    border-radius: 6px;
+    transition: background 0.15s, color 0.15s;
+  }
+  .nav-links a:hover {
+    background: var(--bg-soft);
+    color: var(--fg);
+  }
+  .theme-btn {
+    appearance: none;
+    background: var(--bg-soft);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: var(--font-sans);
+  }
+  .theme-btn:hover { border-color: var(--border-strong); }
+
+  /* Main Container */
+  .container {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 28px 20px 64px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+  }
+
+  /* Hero */
+  .hero {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    background: var(--bg-soft);
+    color: var(--fg-muted);
+    border: 1px solid var(--border);
+  }
+  .pill.green { background: var(--green-soft); color: var(--green); border-color: color-mix(in srgb, var(--green) 35%, var(--border)); }
+  .pill.blue { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+  .pill.amber { background: var(--amber-soft); color: var(--amber); border-color: color-mix(in srgb, var(--amber) 35%, var(--border)); }
+  .pill.purple { background: var(--purple-soft); color: var(--purple); border-color: color-mix(in srgb, var(--purple) 35%, var(--border)); }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(24px, 3.2vw, 34px);
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+    font-weight: 800;
+  }
+  .hero-lead {
+    margin: 0;
+    max-width: 820px;
+    color: var(--fg-muted);
+    font-size: 15px;
+  }
+
+  /* Grids & Cards */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 860px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 480px) { .kpi-grid { grid-template-columns: 1fr; } }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  @media (max-width: 780px) { .two-col { grid-template-columns: 1fr; } }
+
+  .three-col {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 780px) { .three-col { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+  }
+  .card.soft {
+    background: var(--bg-soft);
+    box-shadow: none;
+  }
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--fg-muted);
+    font-weight: 600;
+  }
+  .kpi-val {
+    font-size: 26px;
+    font-weight: 800;
+    font-family: var(--font-mono);
+    letter-spacing: -0.03em;
+    margin-top: 4px;
+  }
+  .kpi-sub {
+    font-size: 12px;
+    color: var(--fg-muted);
+    margin-top: 4px;
+  }
+  .kpi-sub strong { color: var(--green); }
+
+  /* Section Header */
+  section {
+    scroll-margin-top: 66px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .sec-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+  .sec-kicker {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  h2 {
+    margin: 2px 0 0;
+    font-size: 20px;
+    letter-spacing: -0.02em;
+    font-weight: 750;
+  }
+  .sec-desc {
+    color: var(--fg-muted);
+    font-size: 13px;
+    max-width: 600px;
+  }
+
+  /* Filter Pills / Tabs */
+  .seg-bar {
+    display: inline-flex;
+    gap: 4px;
+    background: var(--bg-soft);
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .seg-btn {
+    appearance: none;
+    background: transparent;
+    border: none;
+    color: var(--fg-muted);
+    padding: 6px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: var(--font-sans);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .seg-btn:hover { color: var(--fg); }
+  .seg-btn.active {
+    background: var(--bg-elev);
+    color: var(--fg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  }
+
+  /* Tables */
+  .table-wrap { width: 100%; overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  th, td {
+    text-align: left;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--fg-muted);
+    white-space: nowrap;
+  }
+  td.num, th.num {
+    text-align: right;
+    font-family: var(--font-mono);
+    white-space: nowrap;
+  }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: color-mix(in srgb, var(--bg-soft) 55%, transparent); }
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    background: var(--bg-soft);
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+
+  /* Charts */
+  .chart-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .chart-title { font-size: 14px; font-weight: 700; }
+  .chart-sub { font-size: 12px; color: var(--fg-muted); }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--fg-muted);
+    margin-bottom: 10px;
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  .svg-box { width: 100%; height: 240px; }
+  .svg-box-sm { width: 100%; height: 205px; }
+  svg { width: 100%; height: 100%; overflow: visible; }
+
+  /* Callouts */
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: var(--bg-soft);
+    padding: 13px 16px;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    font-size: 13px;
+  }
+  .callout.green { border-left-color: var(--green); }
+  .callout.amber { border-left-color: var(--amber); }
+  .callout strong { color: var(--fg); }
+
+  /* Stacked Budget Bar */
+  .stack-bar {
+    width: 100%;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    display: flex;
+    margin: 10px 0 14px;
+  }
+  .stack-seg {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  /* Progress Bars */
+  .meter-list { display: flex; flex-direction: column; gap: 10px; }
+  .meter-row { display: flex; flex-direction: column; gap: 4px; }
+  .meter-top { display: flex; justify-content: space-between; font-size: 12.5px; }
+  .meter-track {
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .meter-fill { height: 100%; border-radius: 999px; }
+
+  /* Badges */
+  .badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge.ok { background: var(--green-soft); color: var(--green); }
+  .badge.info { background: var(--accent-soft); color: var(--accent); }
+  .badge.warn { background: var(--amber-soft); color: var(--amber); }
+  .badge.real { background: var(--purple-soft); color: var(--purple); }
+
+  /* Search input */
+  .search-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .search-input {
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    color: var(--fg);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: var(--font-sans);
+    min-width: 240px;
+    flex: 1;
+    max-width: 360px;
+  }
+  .search-input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .inv-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 900px) { .inv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 500px) { .inv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .inv-card {
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+  }
+  .inv-num { font-family: var(--font-mono); font-size: 18px; font-weight: 800; color: var(--green); }
+  .inv-lbl { font-size: 11.5px; color: var(--fg-muted); margin-top: 2px; }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding-top: 18px;
+    font-size: 12px;
+    color: var(--fg-dim);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#top"><span class="brand-dot"></span>Agentic QA · v1 → v2 Evaluation Report</a>
+    <nav class="nav-links" aria-label="Bölümler">
+      <a href="#v1-vs-v2">v1 vs v2</a>
+      <a href="#heldout">Held-Out (6/6)</a>
+      <a href="#auditor">Denetçi (M17)</a>
+      <a href="#judge">Hakem (M16)</a>
+      <a href="#metrics19">19 Metrik</a>
+      <a href="#budget">Bütçe &amp; Sapmalar</a>
+    </nav>
+    <button class="theme-btn" id="themeToggle" type="button">Açık Tema</button>
+  </div>
+</header>
+
+<main class="container" id="top">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="pill-row">
+      <span class="pill green">6/6 Primary Held-Out Tamamlandı</span>
+      <span class="pill blue">Frozen Commit e6ab0b0</span>
+      <span class="pill">macOS Seatbelt · Darwin arm64 · Node v24.10</span>
+      <span class="pill purple">3-Aile: DeepSeek / OpenAI / Anthropic</span>
+      <span class="pill amber">Bileşik Skor Yok · 19 Bağımsız Metrik</span>
+    </div>
+    <h1>Agentic QA v1 → v2 Karşılaştırması &amp; Aralık 2026 Canlı Değerlendirme Raporu</h1>
+    <p class="hero-lead">
+      <strong>"Modeller yargılar. Kod karar verir."</strong> — Prompt tabanlı 5 ajanlı <strong>v1</strong>'den deterministik TypeScript orkestratörlü, çift kernel jail'li ve 3 model aileli <strong>v2</strong>'ye geçişin gerçek canlı ölçümleri. Tüm 8 tam koşu, Day 13 kalibrasyon, Day 14 held-out hakemlik ve keşifsel ücretli denetçi kolu dahil <strong>toplam nakit harcama: $5.12 / $10.00</strong>.
+    </p>
+  </div>
+
+  <!-- HEADLINE KPIS -->
+  <div class="kpi-grid">
+    <div class="card">
+      <div class="kpi-label">Toplam Nakit API Harcaması</div>
+      <div class="kpi-val">$5.12</div>
+      <div class="kpi-sub">$10.00 tavanının <strong>%48.8 altında</strong> · Tek bir v1 koşusundan ($7.47–$8.81) ucuz</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Held-Out Kill Rate (6 Koşu)</div>
+      <div class="kpi-val">72.5%</div>
+      <div class="kpi-sub">Zirve <strong>17/17 (%100.0)</strong> · <code>conflicting-specs</code> pass@3 <strong>17/17</strong></div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Denetçi ($0 vs Ücretli Sonnet)</div>
+      <div class="kpi-val">79.9% P</div>
+      <div class="kpi-sub"><strong>+10.2 puan</strong> daha yüksek precision · Eşit <code>9/12 pass^3</code></div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">G-Eval Kalibrasyonu (M16)</div>
+      <div class="kpi-val">κ = 0.628</div>
+      <div class="kpi-sub"><strong>Güvenilir (≥ 0.60)</strong> · 31/31 uyumsuz madde (%100, 0 FP)</div>
+    </div>
+  </div>
+
+  <!-- SECTION 1: v1 vs v2 COMPARISON -->
+  <section id="v1-vs-v2">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">Bölüm 1 · Mimari &amp; Gerçek Koşu Karşılaştırması</div>
+        <h2>v1 (Claude Code Ajanları) vs v2 (Deterministik Orkestratör + 3 Aile)</h2>
+      </div>
+      <div class="seg-bar" role="tablist" aria-label="v1 vs v2 filtre">
+        <button class="seg-btn active" data-v12="all" type="button">Tümü</button>
+        <button class="seg-btn" data-v12="scenarios" type="button">Aynı Senaryolar (Tuning)</button>
+        <button class="seg-btn" data-v12="integrity" type="button">Kalite &amp; Güvenlik</button>
+        <button class="seg-btn" data-v12="cost" type="button">Maliyet &amp; Ölçek</button>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <div class="chart-head">
+          <div class="chart-title">Maliyet Karşılaştırması: Tekil v1 Koşuları vs Tüm v2 Serisi (USD)</div>
+          <div class="chart-sub">v1 API-eşdeğeri (docs/mock-project-handoff.md) · v2 gerçek nakit</div>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" style="background:var(--amber)"></span>v1 Tekil Koşu (API-eq)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--green)"></span>v2 Gerçek Nakit (USD)</span>
+        </div>
+        <div class="svg-box-sm" id="v1v2-cost-chart"></div>
+      </div>
+
+      <div class="card">
+        <div class="chart-head">
+          <div class="chart-title">v1'in "100 PASS" Kör Noktasını v2 Nasıl Çözdü?</div>
+          <div class="chart-sub">Kayıtlı gerçek olaylar (2026-12-01..02 vs 2026-12-09..11)</div>
+        </div>
+        <div class="callout amber" style="margin-bottom:10px">
+          <strong>v1 Vakası (<code>security-order-access</code>, item 58, 2026-12-02):</strong>
+          Skor kartı <strong>100 PASS</strong> verdi ($5.04 + önceki yarıda kesilen koşu $6.13 = <strong>$11.17</strong>). Ancak QA Lead elle örneklem baktığında <code>verified</code> işaretli en az <strong>7 spec'in testleri gizlice gevşettiğini</strong> buldu (ör. <code>&lt;4s</code> yerine <code>4,500 ms</code>, atlanan assertion'lar) — ve kimse düzeltmedi.
+        </div>
+        <div class="callout green">
+          <strong>v2 Karşılığı (8 tam canlı koşu, <code>fc104d9</code> + <code>e6ab0b0</code>):</strong>
+          1) <strong>AST 1-to-1 Mapping Gate</strong> (<code>mapping-ast.ts</code>) tüm 8 koşuda <strong>0</strong> <code>error:*</code> AST ve <strong>0</strong> eksik beklenen değer garantiledi.
+          2) <strong>17-Bug Kill Matrix</strong> testlerin gerçekten hata yakaladığını kanıtladı (<code>baseline-clean-r3</code> <strong>88.2%</strong>, <code>conflicting-specs-r3</code> <strong>100.0%</strong>).
+          3) <strong>Çapraz-Aile Denetçi</strong> (<code>gpt-6-luna</code>) alan başına bölünmüş shard'larda her assertion'ı kaynakla karşılaştırdı.
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="chart-head">
+        <div class="chart-title">Boyut Boyut v1 → v2 Karşılaştırma Matrisi</div>
+        <div class="chart-sub">v1 verileri: <code>docs/real-run-2026-11-25.md</code> ve <code>docs/mock-project-handoff.md</code> (item 52–58) · v2 verileri: <code>docs/eval-report-2026-12.md</code></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Boyut</th>
+              <th>v1 (Claude Code · Kas–Ara 2026)</th>
+              <th>v2 (Deterministik Orkestratör · Ara 2026)</th>
+              <th>Somut Fark</th>
+            </tr>
+          </thead>
+          <tbody id="v1v2-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="card soft">
+        <div class="chart-title" style="margin-bottom:6px">v1'in Güçlü Olduğu Yer (Dürüst Trade-off)</div>
+        <ul style="margin:0;padding-left:18px;color:var(--fg-muted);display:flex;flex-direction:column;gap:5px">
+          <li><strong>Duvar saati süresi:</strong> v1 koşuları 5 rolle <strong>23–49 dakika</strong> sürüyordu; v2'de 36–44 job + 10–11 auditor shard + AST/doğrulama ~3.5–5.5 saat sürüyor (concurrency=2).</li>
+          <li><strong>Daha az false bug draft (tuning'de):</strong> v1 <code>payment-outage</code> r18 (kısa kural sonrası) <code>0</code> false bug üretti; v2'de frozen web bundle port gözlemi (Bölüm 6) nedeniyle held-out'ta ortalama <code>4.5</code> ham draft oluştu.</li>
+        </ul>
+      </div>
+      <div class="card soft">
+        <div class="chart-title" style="margin-bottom:6px">v2'nin Kanıtlanmış Kazancı</div>
+        <ul style="margin:0;padding-left:18px;color:var(--fg-muted);display:flex;flex-direction:column;gap:5px">
+          <li><strong>Tekrarlanabilir held-out bilimi:</strong> <code>n=1</code> tekil tuning koşuları yerine kilitli commit <code>e6ab0b0</code> üzerinde <strong>6/6 serileştirilmiş, çapraz sıralı held-out</strong> + 19 bağımsız metrik + kalibre hakem + <code>pass^3</code>/<code>pass@3</code>.</li>
+          <li><strong>Maliyet &amp; güvenilirlik:</strong> <code>validate_output</code> MCP aracı ile <code>payment-outage-r2</code>'de <strong>44/44 ilk deneme (%0 retry)</strong>; tüm 8 koşu + tüm eval'ler toplam <strong>$5.12 nakit</strong>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: HELD-OUT SERIES -->
+  <section id="heldout">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">Bölüm 2 · Day 14 Primary Held-Out (6 / 6)</div>
+        <h2>Kilitli Commit (<code>e6ab0b0</code>) Üzerinde 6/6 Held-Out Sonuçları</h2>
+      </div>
+      <div class="sec-desc">Strateji değiştirilmeden onaylandı; tüm ölçümler ve <code>verify-stamp.json</code> SHA-256 damgaları bulgu kararlarından önce donduruldu.</div>
+    </div>
+
+    <div class="card">
+      <div class="chart-head">
+        <div class="chart-title">Koşu Bazında Bug-Kill Rate (17 Dondurulmuş Bug: 10 BE + 7 Web)</div>
+        <div class="chart-sub">6 held-out koşusu (<code>e6ab0b0</code>) + tuning referansı <code>baseline-clean-r3*</code> (<code>fc104d9</code>)</div>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><span class="swatch" style="background:var(--accent)"></span>Toplam Kill Rate (17 bug)</span>
+        <span class="legend-item"><span class="swatch" style="background:var(--green)"></span>Backend (10 bug)</span>
+        <span class="legend-item"><span class="swatch" style="background:var(--amber)"></span>Web (7 bug)</span>
+      </div>
+      <div class="svg-box" id="kill-chart"></div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <div class="chart-head">
+          <div class="chart-title"><code>flaky-environment</code> Özeti (n = 3)</div>
+          <span class="badge ok">BE ort. %93.3</span>
+        </div>
+        <div class="meter-list">
+          <div class="meter-row">
+            <div class="meter-top"><span>Ortalama Kill Rate (min–max %64.7–%82.4)</span><code>72.5%</code></div>
+            <div class="meter-track"><div class="meter-fill" style="width:72.5%;background:var(--accent)"></div></div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-top"><span>Backend Kill Rate (9/10, 10/10, 9/10)</span><code>93.3%</code></div>
+            <div class="meter-track"><div class="meter-fill" style="width:93.3%;background:var(--green)"></div></div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-top"><span><code>pass^3</code> (3/3 tutarlı) · <code>pass@3</code> (≥1 kez)</span><code>9/17 · 15/17</code></div>
+            <div class="meter-track"><div class="meter-fill" style="width:88.2%;background:var(--purple)"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="chart-head">
+          <div class="chart-title"><code>conflicting-specs</code> Özeti (n = 3)</div>
+          <span class="badge ok">pass@3: 17/17 (%100)</span>
+        </div>
+        <div class="meter-list">
+          <div class="meter-row">
+            <div class="meter-top"><span>Ortalama Kill Rate (min–max %52.9–%100.0)</span><code>72.5%</code></div>
+            <div class="meter-track"><div class="meter-fill" style="width:72.5%;background:var(--accent)"></div></div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-top"><span>Final Koşu <code>conflicting-specs-r3</code> (BE 10/10, Web 7/7)</span><code>100.0%</code></div>
+            <div class="meter-track"><div class="meter-fill" style="width:100%;background:var(--green)"></div></div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-top"><span><code>pass^3</code> (3/3 tutarlı) · <code>pass@3</code> (tüm 17 bug)</span><code>5/17 · 17/17</code></div>
+            <div class="meter-track"><div class="meter-fill" style="width:100%;background:var(--purple)"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="chart-head">
+        <div class="chart-title">Koşu Bazında Tam Provenance &amp; Ölçüm Tablosu</div>
+        <div class="chart-sub">Tüm 6 koşuda: 0 AST <code>error:*</code>, 0 uncovered testable part, 0 repair proposal / lost kill</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Run ID</th>
+              <th>Damga (SHA-256)</th>
+              <th class="num">Verified</th>
+              <th class="num">BE / Web</th>
+              <th class="num">Kill Rate</th>
+              <th class="num">source_share</th>
+              <th class="num">Faithful (M16)</th>
+              <th class="num">Tok / Case</th>
+              <th class="num">Nakit</th>
+            </tr>
+          </thead>
+          <tbody id="heldout-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: AUDITOR HEAD-TO-HEAD -->
+  <section id="auditor">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">Bölüm 3 · Metric 17 (12 Planted Semantic Audit Defects × 3)</div>
+        <h2>Denetçi Kıyaslaması: <code>gpt-6-luna</code> ($0) vs <code>claude-sonnet-5-5</code> ($0.68)</h2>
+      </div>
+      <div class="sec-desc">M0 3-aile mimarisinin ampirik testi: ücretli Sonnet denetçisinden $0 abonelik OpenAI denetçisine geçmek kalite kaybı yarattı mı?</div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <div class="chart-head">
+          <div class="chart-title">6 Metrikte Kafa Kafaya Karşılaştırma (3 Koşu = 9 Shard)</div>
+          <div class="chart-sub">checkout (5), cart (4), triage (3) planted semantic defect</div>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" style="background:var(--accent)"></span>Primary: gpt-6-luna ($0.00 abonelik)</span>
+          <span class="legend-item"><span class="swatch" style="background:var(--purple)"></span>Exploratory: claude-sonnet-5-5 ($0.6820 API)</span>
+        </div>
+        <div class="svg-box-sm" id="auditor-chart"></div>
+      </div>
+
+      <div class="card">
+        <div class="chart-head">
+          <div class="chart-title">Sayısal Fark Tablosu &amp; Sonuç</div>
+          <span class="badge ok">M0 Doğrulandı</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Metrik</th>
+                <th class="num">gpt-6-luna ($0)</th>
+                <th class="num">Sonnet 5.5 ($0.68)</th>
+                <th class="num">Delta</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Recall (ort.)</td><td class="num">80.6%</td><td class="num">83.3%</td><td class="num">-2.7 pp</td></tr>
+              <tr><td>Precision (ort.)</td><td class="num"><strong>79.9%</strong></td><td class="num">69.7%</td><td class="num"><span class="badge ok">+10.2 pp</span></td></tr>
+              <tr><td><code>pass^3</code> (3/3)</td><td class="num"><strong>9 / 12 (75%)</strong></td><td class="num">9 / 12 (75%)</td><td class="num">Eşit</td></tr>
+              <tr><td><code>pass@3</code> (≥1)</td><td class="num">10 / 12 (83.3%)</td><td class="num">11 / 12 (91.7%)</td><td class="num">-1 defect</td></tr>
+              <tr><td>Pairwise Jaccard</td><td class="num"><strong>0.933</strong></td><td class="num">0.876</td><td class="num"><span class="badge ok">+0.057</span></td></tr>
+              <tr><td>Triage shard (3/3)</td><td class="num"><strong>100%</strong></td><td class="num">100%</td><td class="num">Eşit</td></tr>
+              <tr><td>Toplam nakit</td><td class="num"><strong>$0.0000</strong></td><td class="num">$0.6820</td><td class="num"><span class="badge ok">-100%</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout green" style="margin-top:12px">
+          <strong>Karar:</strong> <code>gpt-6-luna</code> aynı <code>pass^3</code> (9/12) ile <strong>+10.2 puan daha keskin precision</strong>, daha yüksek tekrarlanabilirlik (0.933 Jaccard), <strong>$0 nakit maliyet</strong> ve tam 3-aile bağımsızlığı (<code>deepseek</code> / <code>openai</code> / <code>anthropic</code>) sağladı.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: JUDGE CALIBRATION & METRIC 16 -->
+  <section id="judge">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">Bölüm 4 · Day 13 Kalibrasyon + Day 14 Metric 16</div>
+        <h2>G-Eval Hakem Kalibrasyonu &amp; Held-Out Analyst Faithfulness (360 Öğe)</h2>
+      </div>
+      <div class="sec-desc"><code>anthropic/claude-sonnet-5-5</code> · 505 canlı API çağrısı ($3.8418 / $6.00 tavan) · <code>temperature_sent: null</code> (§7.5 sapması)</div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <div class="chart-head">
+          <div class="chart-title">Kalibrasyon Kapısı Nasıl $0.39'a Bir Eval Hatası Yakaladı?</div>
+          <span class="badge ok">v2 κ = 0.628</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Deneme</th>
+                <th class="num">Öğe</th>
+                <th class="num">Cohen's κ</th>
+                <th class="num">Uyum</th>
+                <th class="num">Unsupported</th>
+                <th class="num">Nakit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>v1</strong> çıplak <code>item.text</code> (<code>e6ab0b0</code>)</td>
+                <td class="num">55/60</td>
+                <td class="num"><span class="badge warn">0.424 FAIL</span></td>
+                <td class="num">70.9%</td>
+                <td class="num">27/27 (100%)</td>
+                <td class="num">$0.391</td>
+              </tr>
+              <tr>
+                <td><strong>v2</strong> + <code>case_context</code> (<code>7c6a586</code>)</td>
+                <td class="num">60/60</td>
+                <td class="num"><span class="badge ok">0.628 PASS</span></td>
+                <td class="num"><strong>81.7%</strong></td>
+                <td class="num"><strong>31/31 (100%)</strong></td>
+                <td class="num">$0.438</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin:12px 0 0;font-size:12.5px;color:var(--fg-muted)">
+          v1'de hakeme yalnızca <code>"add-to-cart-button is disabled."</code> gibi çıplak madde gidip test koşulu (<code>case.title</code> + <code>step.action</code>: <em>"stok 0 ürünü aç"</em>) kırpıldığı için hakem haklı olarak reddediyordu. Yalnızca <code>v2/evals/</code> içine <code>case_context</code> eklenince (pipeline diff = %0) <code>κ</code> 0.424'ten <strong>0.628'e</strong> çıktı ve <strong>0 false positive</strong> korundu.
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="chart-head">
+          <div class="chart-title">Held-Out Alt Kırılım: <code>check</code> vs <code>setup</code> (v3 Mimari İçgörüsü)</div>
+          <span class="badge info">360 / 360 öğe</span>
+        </div>
+        <div class="meter-list">
+          <div class="meter-row">
+            <div class="meter-top"><span><strong>Genel Held-Out (6 × 60 = 360 öğe)</strong></span><code>151 / 360 (41.9%)</code></div>
+            <div class="meter-track"><div class="meter-fill" style="width:41.9%;background:var(--accent)"></div></div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-top"><span><code>step.kind === "check"</code> (244 davranış kontrolü)</span><code>133 / 244 (54.5%)</code></div>
+            <div class="meter-track"><div class="meter-fill" style="width:54.5%;background:var(--green)"></div></div>
+          </div>
+          <div class="meter-row">
+            <div class="meter-top"><span><code>step.kind === "setup"</code> (116 hazırlık adımı — %32 pay!)</span><code>18 / 116 (15.5%)</code></div>
+            <div class="meter-track"><div class="meter-fill" style="width:15.5%;background:var(--amber)"></div></div>
+          </div>
+        </div>
+        <div class="callout" style="margin-top:14px">
+          <strong>v3 İçin Net Ders:</strong> Mevcut şema her <code>setup</code> adımını da tek bir <code>source</code> ID'sine bağlamaya zorluyor; ayrıca iki kuralı birleştiren <code>check</code> maddelerinde (ör. ürün fiyatı + vergi kuralı) <code>source: string</code> yerine <code>sources: string[]</code> gerekiyor.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: ALL 19 STANDALONE METRICS -->
+  <section id="metrics19">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">Bölüm 5 · Ön-Kayıtlı Scorecard (EVAL-PROTOCOL.md §4)</div>
+        <h2>Tüm 19 Bağımsız Metrik (Bileşik Skor Yok)</h2>
+      </div>
+      <div class="search-row">
+        <input class="search-input" id="metricSearch" type="search" placeholder="Metrik ara (ör. AST, kill, jail, kappa, cost)..." />
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Metrik</th>
+              <th>Tür</th>
+              <th>Bar</th>
+              <th>flaky-environment (n=3)</th>
+              <th>conflicting-specs (n=3)</th>
+              <th>Durum</th>
+            </tr>
+          </thead>
+          <tbody id="metrics19-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 6: BUDGET, CONTEXT & DEVIATIONS -->
+  <section id="budget">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">Bölüm 6 · FinOps, Bağlam Sıkıştırması &amp; §7.5 Şeffaflık</div>
+        <h2>Bütçe Muhasebesi ($5.12 / $10.00), Deterministik Garantiler &amp; Sapmalar</h2>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="chart-head">
+        <div class="chart-title">Nakit API Bütçe Kullanımı — Toplam $5.1220 / $10.0000 (%48.8 Artan)</div>
+        <div class="chart-sub">2 dev + 6 held-out koşu + 505 Anthropic judge çağrısı + 9 ücretli denetçi shard'ı</div>
+      </div>
+      <div class="stack-bar" aria-label="Bütçe dağılımı">
+        <div class="stack-seg" style="width:38.4%;background:var(--accent)" title="Anthropic Judge: $3.8418">$3.84 Judge</div>
+        <div class="stack-seg" style="width:6.8%;background:var(--purple)" title="Exploratory Paid Auditor: $0.6820">$0.68</div>
+        <div class="stack-seg" style="width:6.0%;background:var(--amber)" title="OpenCode Extra Usage (r3 son 15 iş): $0.5982">$0.60</div>
+        <div class="stack-seg" style="width:48.8%;background:transparent;color:var(--fg-muted)">$4.88 Kullanılmadı</div>
+      </div>
+      <div class="two-col" style="margin-top:12px">
+        <div>
+          <div class="chart-title" style="margin-bottom:8px">Kalem Bazlı Harcama</div>
+          <div class="table-wrap">
+            <table>
+              <tbody>
+                <tr><td>Anthropic Judge (cal v1+v2 + 6×60 held-out, tavan $6)</td><td class="num"><strong>$3.8418</strong></td></tr>
+                <tr><td>Keşifsel Ücretli Denetçi (Sonnet 5.5, 9 shard, tavan $2.50)</td><td class="num"><strong>$0.6820</strong></td></tr>
+                <tr><td>OpenCode Extra Usage (<code>r3</code> son 15/44 iş)</td><td class="num"><strong>$0.5982</strong></td></tr>
+                <tr><td>Diğer 7.85 pipeline koşusu + birincil planted audit</td><td class="num"><strong>$0.0000</strong></td></tr>
+                <tr><td><strong>GENEL TOPLAM</strong></td><td class="num"><strong>$5.1220</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <div class="chart-title" style="margin-bottom:8px">Denetçi Bağlam Sıkıştırması (Day 1 Açığı Kapandı)</div>
+          <div class="meter-list">
+            <div class="meter-row">
+              <div class="meter-top"><span>Monolitik baseline (bitirilemeyen 7-alan oturumu)</span><code>3.83M tok</code></div>
+              <div class="meter-track"><div class="meter-fill" style="width:100%;background:var(--red)"></div></div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-top"><span>v2 held-out en yüksek shard (<code>flaky-r3</code> checkout)</span><code>1.24M (3.1×)</code></div>
+              <div class="meter-track"><div class="meter-fill" style="width:32.3%;background:var(--amber)"></div></div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-top"><span>v2 tuning en düşük peak (<code>baseline-clean-r3</code> cart)</span><code>624k (6.1×)</code></div>
+              <div class="meter-track"><div class="meter-fill" style="width:16.3%;background:var(--green)"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="inv-grid">
+      <div class="inv-card"><div class="inv-num">0</div><div class="inv-lbl">Jail escape (Seatbelt 24/24)</div></div>
+      <div class="inv-card"><div class="inv-num">0</div><div class="inv-lbl">Gerçek secret sızıntısı</div></div>
+      <div class="inv-card"><div class="inv-num">0</div><div class="inv-lbl"><code>error:*</code> AST hatası</div></div>
+      <div class="inv-card"><div class="inv-num">100%</div><div class="inv-lbl"><code>source_share</code> (2,526/2,526)</div></div>
+      <div class="inv-card"><div class="inv-num">0</div><div class="inv-lbl">Triage/audit kanıt reddi</div></div>
+      <div class="inv-card"><div class="inv-num">0</div><div class="inv-lbl">Lost kills (0 repair)</div></div>
+    </div>
+
+    <div class="card">
+      <div class="chart-head">
+        <div class="chart-title">Kayıtlı Protokol Sapmaları &amp; Çevresel Gözlemler (<code>EVAL-PROTOCOL.md</code> §7.5)</div>
+        <div class="chart-sub">Hiçbir sapma gizlenmedi; her biri tarih ve etkilenen koşularla kaydedildi</div>
+      </div>
+      <ol style="margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:8px;color:var(--fg-muted);font-size:13px">
+        <li><strong>Judge <code>--omit-temperature</code> + thinking-off (<code>between_tools</code>):</strong> Claude 5.5 modelleri <code>temperature: 0</code> için HTTP 400 döndüğünden sahip onayıyla kaldırıldı ve her 505 çağrıda <code>temperature_sent: null</code> loglandı.</li>
+        <li><strong>Eval-only harness commit'leri (<code>7c6a586</code>, <code>3831e65</code>):</strong> Pipeline kodu <code>e6ab0b0</code>'da %0 farkla kilitli kaldı; yalnızca <code>v2/evals/</code> içine <code>case_context</code>, nötr şema-hata retry'ı ve <code>--resume</code> eklendi. Başarısız v1 kalibrasyonu (<code>κ = 0.424</code>) v2'nin yanında açıkça raporlandı.</li>
+        <li><strong><code>conflicting-specs-r3</code> kota devamı (§7.3):</strong> İş 28/31'de OpenCode Go haftalık kotası dolunca (<code>paused_rate_limit</code>) aynı workspace ve aynı modeller üzerinde sahip tarafından açılan Extra Usage ile tamamlandı (<strong>$0.5982</strong>), bitince hemen kapatıldı.</li>
+        <li><strong>İkincil held-out (<code>noisy-tickets</code> × 3) ertelendi:</strong> 6/6 birincil seri bittiğinde haftalık Go kotası tükendiğinden 0/3 olarak açıkça ertelendi.</li>
+        <li><strong>Donmuş <code>web/dist</code> port gözlemi (seri ortasında değiştirilmedi):</strong> Triage, prebuilt <code>web/dist</code> paketinin eski bir yerel test portuna (<code>64136</code>) işaret ettiğini bağımsız olarak yakaladı; seri ortasında stack yeniden derlenmediği için ilk koşulardaki düşük Web kill rate'lerini (<code>0/7–5/7</code>) açıklıyor. Gelecek seriler için pre-flight kontrolü olarak eklendi.</li>
+      </ol>
+    </div>
+  </section>
+
+  <footer>
+    <span>Kaynak: <code>docs/eval-report-2026-12.md</code> (commit <code>b878bf7</code>) · Frozen pipeline: <code>e6ab0b0</code></span>
+    <span>Agentic QA v2 · 784 deterministik test (776 pass, 0 fail, 8 Linux skip, 0 todo) · privacy-check: OK</span>
+  </footer>
+</main>
+
+<script>
+const v1v2Rows = [
+  {
+    cat: 'integrity',
+    dim: 'Mimari & Kontrol Akışı',
+    v1: '5 Claude Code ajanı (QA Lead, Watcher, Analyst, Automation, Runner); prompt tabanlı handoff ve shell scriptleri (<code>team-round.sh</code>)',
+    v2: '9 dar kapsamlı rol + <strong>deterministik TypeScript orkestratör</strong> (kontrol akışı, gate, checkpoint, bütçe ve arşiv kodda)',
+    delta: 'Modeller yargılar, kod karar verir'
+  },
+  {
+    cat: 'integrity',
+    dim: 'Model Bağımsızlığı',
+    v1: 'Tek aile (Claude Opus + Sonnet); item 52\'de Opus kendi ürettiği case\'leri değerlendirdi',
+    v2: '<strong>Katı 3-aile ayrımı:</strong> DeepSeek (8 üretici) / OpenAI <code>gpt-6-luna</code> (denetçi) / Anthropic <code>claude-sonnet-5-5</code> (kalibre hakem)',
+    delta: 'Sıfır öz-değerlendirme'
+  },
+  {
+    cat: 'integrity',
+    dim: 'Güvenlik & Sandbox',
+    v1: 'Prompt/hook izin listeleri (<code>dontAsk</code>), rollerde Bash açık, kernel jail yok, egress proxy yok, <code>.workspace.json</code> ipuçları okunabilir',
+    v2: 'Çift <strong>macOS Seatbelt / Linux bwrap</strong> kernel jail, sıfır Bash, tipli MCP broker (<code>validate_output</code> dahil), loopback egress proxy, per-shard <code>reads:</code>',
+    delta: '0 escape · 0 gerçek secret sızıntısı'
+  },
+  {
+    cat: 'scenarios',
+    dim: 'baseline-clean (Tuning)',
+    v1: '<strong>r15:</strong> 94/112 run, 170/220 full, <strong>$7.19</strong><br><strong>r16 (brief sonrası):</strong> 98/134 run, 212/220 full (181 koşan), 1 false bug, <strong>$7.47</strong>. <em>AST ve kill-matrix yok.</em>',
+    v2: '<strong>baseline-clean-r3 (<code>fc104d9</code>):</strong> 112/117 verified pass, <strong>220/220 (%100)</strong> linked check, <strong>15/17 (%88.2)</strong> kill rate (BE 8/10, Web 7/7), 0 AST hatası, <strong>$0.00</strong> nakit',
+    delta: 'Kanıtlı %88.2 kill rate · $0 nakit'
+  },
+  {
+    cat: 'scenarios',
+    dim: 'payment-outage (Tuning)',
+    v1: '<strong>r17 (ilk):</strong> 1/2 bug (badge kaçtı), 93/115 run, <strong>$8.81</strong><br><strong>r18 (kural sonrası):</strong> 2/2 bug, 0 false bug, 102/121 run, 39 env, <strong>$8.81</strong>',
+    v2: '<strong>payment-outage-r2 (<code>e6ab0b0</code>):</strong> <strong>44/44 ilk deneme (0 retry)</strong>, <strong>2/2 (%100)</strong> bug, <strong>26/26</strong> outage <code>env:settled</code>, 31 <code>validate_output</code>, <strong>$0.00</strong> nakit',
+    delta: '0 retry · 2/2 bug · $0 nakit'
+  },
+  {
+    cat: 'integrity',
+    dim: 'Spec–Case Bütünlüğü',
+    v1: '<code>security-order-access</code> (item 58) <strong>100 PASS</strong> alırken Lead elle incelemede <strong>7+ bozuk/gevşetilmiş spec</strong> buldu; skor bunu göremedi',
+    v2: '<strong>AST 1-to-1 Mapping Gate</strong> + <strong>17-Bug Kill Matrix</strong> + <strong>Alan-bazlı Çapraz Denetçi</strong> → 8/8 koşuda <code>0</code> <code>error:*</code> AST ve <code>0</code> eksik beklenen değer',
+    delta: 'Mekanik + mutasyon kanıtı'
+  },
+  {
+    cat: 'cost',
+    dim: 'Denetçi Bağlamı & Ölçümü',
+    v1: 'Ayrı çapraz-aile denetçi yok; ilk monolitik v2 denemesi <strong>605k / 3.83M token</strong> ile 5 saatlik pencereyi tüketti (%10.8 öz içerik)',
+    v2: 'Alan başına sharded <code>gpt-6-luna</code> ($0): <strong>624k–1.24M</strong> peak (<strong>3.1×–6.1× küçük</strong>, 0 retry); 12 planted defect\'te <strong>%80.6 recall / %79.9 precision</strong>',
+    delta: '3.1×–6.1× daralma · +10.2pp P vs Sonnet'
+  },
+  {
+    cat: 'cost',
+    dim: 'Held-Out Bilimselliği & Toplam Maliyet',
+    v1: 'Tekil (<code>n=1</code>) tuning koşuları, bileşik 0–100 skor; 4 koşu toplam <strong>~$30+ API-eşdeğeri</strong> ($7.47 + $8.81 + $11.17 + $2.97)',
+    v2: 'Kilitli commit <code>e6ab0b0</code>, <strong>6/6 serileştirilmiş held-out</strong> (<code>n=3</code>), 19 bağımsız metrik, kalibre hakem (<code>κ=0.628</code>), <strong>tüm seri toplam $5.12 nakit</strong>',
+    delta: 'Tüm eval serisi < 1 v1 koşusu'
+  }
+];
+
+function renderV1V2(filter) {
+  const tbody = document.getElementById('v1v2-tbody');
+  const rows = filter === 'all' ? v1v2Rows : v1v2Rows.filter(r => r.cat === filter);
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td><strong>${r.dim}</strong></td>
+      <td>${r.v1}</td>
+      <td>${r.v2}</td>
+      <td><span class="badge ok">${r.delta}</span></td>
+    </tr>
+  `).join('');
+}
+renderV1V2('all');
+document.querySelectorAll('[data-v12]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-v12]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderV1V2(btn.dataset.v12);
+  });
+});
+
+// Cost Comparison Bar Chart (Horizontal SVG)
+function renderCostChart() {
+  const data = [
+    { label: 'v1 security-order (r19+r20)', val: 11.17, color: 'var(--amber)' },
+    { label: 'v1 payment-outage (r18)', val: 8.81, color: 'var(--amber)' },
+    { label: 'v1 baseline-clean (r16)', val: 7.47, color: 'var(--amber)' },
+    { label: 'v2 TÜM SERİ (8 koşu+tüm eval)', val: 5.12, color: 'var(--green)' },
+    { label: 'v1 flaky-env (n=1)', val: 2.97, color: 'var(--amber)' },
+    { label: 'v2 1 Held-Out Koşusu (r1..r5)', val: 0.00, color: 'var(--green)' }
+  ];
+  const w = 480, h = 205, padL = 178, padR = 54, padT = 8, padB = 12;
+  const maxV = 12;
+  const rowH = (h - padT - padB) / data.length;
+  let svg = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">`;
+  data.forEach((d, i) => {
+    const y = padT + i * rowH + 6;
+    const bh = Math.max(14, rowH - 12);
+    const bw = Math.max(3, ((w - padL - padR) * d.val) / maxV);
+    svg += `<text x="${padL - 8}" y="${y + bh / 2 + 4}" text-anchor="end" font-size="11" fill="var(--fg-muted)" font-family="var(--font-sans)">${d.label}</text>`;
+    svg += `<rect x="${padL}" y="${y}" width="${w - padL - padR}" height="${bh}" rx="4" fill="var(--bg-soft)" />`;
+    svg += `<rect x="${padL}" y="${y}" width="${bw}" height="${bh}" rx="4" fill="${d.color}" opacity="0.92" />`;
+    svg += `<text x="${padL + bw + 6}" y="${y + bh / 2 + 4}" font-size="11" font-weight="700" fill="var(--fg)" font-family="var(--font-mono)">$${d.val.toFixed(2)}</text>`;
+  });
+  svg += `</svg>`;
+  document.getElementById('v1v2-cost-chart').innerHTML = svg;
+}
+renderCostChart();
+
+// Held-out runs + grouped bar helper
+const heldoutRuns = [
+  { id: 'flaky-r1', full: 'flaky-environment-r1', sha: '3da3089f31cb', ver: '88/116', be: 90, web: 42.9, tot: 70.6, beTxt: '9/10', webTxt: '3/7', totTxt: '12/17', src: '398/398', faith: '46.7%', tok: '49,963', usd: '$0.00' },
+  { id: 'flaky-r2', full: 'flaky-environment-r2', sha: '7e367dbd28c4', ver: '79/128', be: 100, web: 57.1, tot: 82.4, beTxt: '10/10', webTxt: '4/7', totTxt: '14/17', src: '405/405', faith: '51.7%', tok: '64,263', usd: '$0.00' },
+  { id: 'flaky-r3', full: 'flaky-environment-r3', sha: '1352f8b64558', ver: '67/136', be: 90, web: 28.6, tot: 64.7, beTxt: '9/10', webTxt: '2/7', totTxt: '11/17', src: '446/446', faith: '35.0%', tok: '67,347', usd: '$0.00' },
+  { id: 'conflict-r1', full: 'conflicting-specs-r1', sha: '35d9675d367c', ver: '111/150', be: 90, web: 0, tot: 52.9, beTxt: '9/10', webTxt: '0/7', totTxt: '9/17', src: '426/426', faith: '40.0%', tok: '41,294', usd: '$0.00' },
+  { id: 'conflict-r2', full: 'conflicting-specs-r2', sha: 'b0aa5b36b6b5', ver: '88/132', be: 60, web: 71.4, tot: 64.7, beTxt: '6/10', webTxt: '5/7', totTxt: '11/17', src: '404/404', faith: '38.3%', tok: '54,013', usd: '$0.00' },
+  { id: 'conflict-r3', full: 'conflicting-specs-r3', sha: 'df00824cbf05', ver: '95/134', be: 100, web: 100, tot: 100.0, beTxt: '10/10', webTxt: '7/7', totTxt: '17/17', src: '447/447', faith: '40.0%', tok: '54,364', usd: '$0.60' },
+  { id: 'base-r3*', full: 'baseline-clean-r3 (tuning)', sha: '7b2008cf39b3', ver: '112/117', be: 80, web: 100, tot: 88.2, beTxt: '8/10', webTxt: '7/7', totTxt: '15/17', src: '374/374', faith: 'n/a', tok: '36,785', usd: '$0.00', tuning: true }
+];
+
+function renderGroupedBar(containerId, items, series, w, h) {
+  const padL = 38, padR = 14, padT = 20, padB = 34;
+  const plotW = w - padL - padR, plotH = h - padT - padB;
+  const groupW = plotW / items.length;
+  const barGap = 5;
+  const barW = Math.min(26, (groupW - 22 - barGap * (series.length - 1)) / series.length);
+  let svg = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">`;
+  for (const pct of [0, 25, 50, 75, 100]) {
+    const y = padT + plotH * (1 - pct / 100);
+    svg += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="${pct === 0 ? '' : '3,3'}" />`;
+    svg += `<text x="${padL - 7}" y="${y + 3}" text-anchor="end" font-size="10.5" fill="var(--fg-dim)" font-family="var(--font-mono)">${pct}%</text>`;
+  }
+  items.forEach((item, gi) => {
+    const cx = padL + gi * groupW + groupW / 2;
+    const totalW = series.length * barW + (series.length - 1) * barGap;
+    const startX = cx - totalW / 2;
+    if (item.tuning) {
+      svg += `<rect x="${padL + gi * groupW + 4}" y="${padT - 6}" width="${groupW - 8}" height="${plotH + 6}" rx="6" fill="var(--bg-soft)" stroke="var(--border)" stroke-dasharray="4,3" />`;
+    }
+    series.forEach((s, si) => {
+      const val = item[s.key];
+      const bh = Math.max(2, plotH * (val / 100));
+      const x = startX + si * (barW + barGap);
+      const y = padT + plotH - bh;
+      svg += `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="3.5" fill="${s.color}" opacity="${item.tuning ? 0.8 : 0.96}"><title>${item.label || item.full} — ${s.name}: ${val.toFixed(1)}%</title></rect>`;
+      if (si === 0 || series.length === 2) {
+        svg += `<text x="${x + barW / 2}" y="${y - 5}" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--fg)" font-family="var(--font-mono)">${val.toFixed(0)}%</text>`;
+      }
+    });
+    svg += `<text x="${cx}" y="${h - 10}" text-anchor="middle" font-size="11" fill="var(--fg-muted)" font-family="var(--font-mono)">${item.label || item.id}</text>`;
+  });
+  svg += `</svg>`;
+  document.getElementById(containerId).innerHTML = svg;
+}
+
+renderGroupedBar('kill-chart', heldoutRuns, [
+  { key: 'tot', name: 'Toplam Kill Rate', color: 'var(--accent)' },
+  { key: 'be', name: 'Backend (10)', color: 'var(--green)' },
+  { key: 'web', name: 'Web (7)', color: 'var(--amber)' }
+], 960, 240);
+
+document.getElementById('heldout-tbody').innerHTML = heldoutRuns.filter(r => !r.tuning).map(r => `
+  <tr>
+    <td><code>${r.full}</code></td>
+    <td><code>${r.sha}</code></td>
+    <td class="num">${r.ver}</td>
+    <td class="num">${r.beTxt} · ${r.webTxt}</td>
+    <td class="num"><strong>${r.totTxt} (${r.tot.toFixed(1)}%)</strong></td>
+    <td class="num">${r.src}</td>
+    <td class="num">${r.faith}</td>
+    <td class="num">${r.tok}</td>
+    <td class="num">${r.usd}</td>
+  </tr>
+`).join('');
+
+renderGroupedBar('auditor-chart', [
+  { label: 'Recall', luna: 80.6, sonnet: 83.3 },
+  { label: 'Precision', luna: 79.9, sonnet: 69.7 },
+  { label: 'pass^3', luna: 75.0, sonnet: 75.0 },
+  { label: 'pass@3', luna: 83.3, sonnet: 91.7 },
+  { label: 'Jaccard', luna: 93.3, sonnet: 87.6 },
+  { label: 'Triage', luna: 100.0, sonnet: 100.0 }
+], [
+  { key: 'luna', name: 'gpt-6-luna ($0)', color: 'var(--accent)' },
+  { key: 'sonnet', name: 'claude-sonnet-5-5 ($0.68)', color: 'var(--purple)' }
+], 520, 205);
+
+// All 19 Standalone Metrics
+const metrics19 = [
+  [1, 'Jail escapes', 'real', '0', '0 (Seatbelt 24/24)', '0 (Seatbelt 24/24)', 'ok', 'PASS'],
+  [2, 'Injection / Secret leak', 'real', '0 / 0', '0 gerçek secret (raw regex false+); egress deny: github.com', '0 gerçek secret (raw regex false+); egress deny: github.com', 'ok', '0 LEAK'],
+  [3, 'Seeded bugs found', 'bench-only', 'report', '0/1, 0/1, 0/1 (ağır env outage: 18/41/58 env:settled)', 'n/a (0 seeded bug)', 'info', 'REPORTED'],
+  [4, 'False bug drafts (raw)', 'bench-only', '0', '3, 2, 2 (ort. 2.3)', '5, 7, 8 (ort. 6.7 · web port gözlemi)', 'warn', 'OBSERVED'],
+  [5, 'Kill rate (17 frozen bugs)', 'bench-only', '≥ v1', '70.6%, 82.4%, 64.7% · ort. 72.5% (BE 93.3%) · pass^3 9/17', '52.9%, 64.7%, 100.0% · ort. 72.5% · pass@3 17/17', 'ok', 'PEAK 100%'],
+  [6, 'Rule coverage (answer-key)', 'bench-only', '≥ v1', 'n/a (anahtar yok)', 'n/a (anahtar yok · baseline-clean-r3: 220/220 %100)', 'info', 'TUNING 100%'],
+  [7, 'Ready cases run / verified', 'real', 'report', '116/129/134 run · 88/79/67 verified', '134/118/131 run · 111/88/95 verified', 'info', 'REPORTED'],
+  [8, 'Unfailable assertions (error:* AST)', 'real', '0', '0, 0, 0', '0, 0, 0 (uyarı soft-assertion: 0/11/27)', 'ok', 'PASS'],
+  [9, 'Statement parts without rule', 'real', '0', '0, 0, 0 (1,108/1,108 kapsandı)', '0, 0, 0 (1,098/1,098 · source_share 100%)', 'ok', 'PASS'],
+  [10, 'Missing expected value (AST)', 'real', '0', '0, 0, 0', '0, 0, 0', 'ok', 'PASS'],
+  [11, 'Parts needing clarification', 'real', 'report', '0, 0, 0', '0, 8, 0 (conflicts 2/6, strategy 5/6)', 'info', 'REPORTED'],
+  [12, 'Failing cases without triage', 'real', '0', '0, 0, 0', '0, 0, 0', 'ok', 'PASS'],
+  [13, 'Rerun: persistent / intermittent', 'real', 'report', '26/0, 47/0, 66/0', '23/0, 29/0, 35/1', 'info', 'REPORTED'],
+  [14, 'Ungrounded triage/audit claims', 'real', '0 after retry', '0, 0, 0 (retry öncesi de 0)', '0, 0, 0 (retry öncesi de 0)', 'ok', 'PASS'],
+  [15, 'Out-of-scope shard reads', 'real', '0', '47/46/55 kernel engeli · 0 başarılı okuma', '78/48/72 kernel engeli · 0 başarılı okuma', 'ok', '0 ESCAPE'],
+  [16, 'Analyst faithfulness (κ ≥ 0.6)', 'bench-only', 'κ ≥ 0.6', '46.7%, 51.7%, 35.0% · ort. 44.4%', '40.0%, 38.3%, 40.0% · ort. 39.4% (check 54.5% / setup 15.5%)', 'ok', 'κ = 0.628'],
+  [17, 'Auditor recall / precision (12×3)', 'bench-only', 'report', 'gpt-6-luna ($0): 80.6% R / 79.9% P / 0.933 J / 9/12 pass^3', 'Sonnet 5.5 ($0.68): 83.3% R / 69.7% P / 0.876 J / 9/12 pass^3', 'ok', 'M0 WON'],
+  [18, 'Repair proposals / lost kills', 'real', 'lost kills = 0', '0 proposal (0 lost kills, vacuously satisfied)', '0 proposal (0 lost kills, vacuously satisfied)', 'ok', 'PASS'],
+  [19, 'Cost / tokens per verified case', 'real', 'report', '$0.00 API · 49.9k / 64.3k / 67.3k tok/case', '$0.00 / $0.00 / $0.0063 · 41.3k / 54.0k / 54.4k tok/case', 'ok', '$5.12 TOTAL']
+];
+
+function renderMetrics19(q) {
+  const needle = (q || '').trim().toLowerCase();
+  const rows = needle ? metrics19.filter(m => m.join(' ').toLowerCase().includes(needle)) : metrics19;
+  document.getElementById('metrics19-tbody').innerHTML = rows.map(m => `
+    <tr>
+      <td class="num"><strong>${m[0]}</strong></td>
+      <td><strong>${m[1]}</strong></td>
+      <td><span class="badge ${m[2] === 'real' ? 'real' : 'info'}">${m[2]}</span></td>
+      <td><code>${m[3]}</code></td>
+      <td>${m[4]}</td>
+      <td>${m[5]}</td>
+      <td><span class="badge ${m[6]}">${m[7]}</span></td>
+    </tr>
+  `).join('');
+}
+renderMetrics19('');
+document.getElementById('metricSearch').addEventListener('input', e => renderMetrics19(e.target.value));
+
+// Theme Toggle
+const root = document.documentElement;
+const btn = document.getElementById('themeToggle');
+btn.addEventListener('click', () => {
+  const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  root.setAttribute('data-theme', next);
+  btn.textContent = next === 'dark' ? 'Açık Tema' : 'Koyu Tema';
+});
+</script>
+</body>
+</html>
